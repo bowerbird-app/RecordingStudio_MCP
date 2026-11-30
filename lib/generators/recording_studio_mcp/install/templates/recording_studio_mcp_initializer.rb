@@ -19,6 +19,8 @@ RecordingStudioMcp.configure do |config|
   # config.list_parent_id_types = %w[Page]
   # resources/list page size. Recordings are ordered by id. Default is 100.
   # config.resources_page_size = 100
+  # How long to keep raw MCP usage logs. Must be a positive duration. Default is 30 days.
+  # config.usage_log_retention = 30.days
   # ChatGPT MCP Events (webhook delivery). Off by default. Generate migrations, migrate, then enable.
   # config.events_enabled = true
   # config.event_subscription_ttl = 24.hours

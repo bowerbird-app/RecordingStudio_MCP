@@ -1,5 +1,19 @@
 # Upgrading Recording Studio MCP
 
+## 0.53.0
+
+Previous version is `0.52.4`. No MCP migration.
+
+Raw MCP usage log retention is `config.usage_log_retention`. The default is `30.days`, the same window as before. Set a positive duration in the MCP initializer:
+
+```ruby
+RecordingStudioMcp.configure do |config|
+  config.usage_log_retention = 90.days
+end
+```
+
+A value that is not a positive duration raises `ArgumentError` at boot (`usage_log_retention must be a positive duration, such as 30.days`). `RecordingStudioMcp::LogsRegistration::LOG_RETENTION` is gone. Logs still deletes old rows only when the host schedules `RetentionCleanupJob`.
+
 ## 0.52.4
 
 Previous version is `0.52.3`. No MCP migration.

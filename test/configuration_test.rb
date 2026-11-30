@@ -38,6 +38,9 @@ class ConfigurationTest < Minitest::Test
     assert_nil @configuration.to_h[:list_parent_id_types]
     assert_equal 100, @configuration.resources_page_size
     assert_equal 100, @configuration.to_h[:resources_page_size]
+    assert_instance_of ActiveSupport::Duration, @configuration.usage_log_retention
+    assert_equal 30.days, @configuration.usage_log_retention
+    assert_equal 30.days, @configuration.to_h[:usage_log_retention]
     assert_includes @configuration.to_h.keys, :events_enabled
     refute_includes @configuration.to_h.keys, :skill_catalog
     refute_includes @configuration.to_h.keys, :event_catalog
@@ -75,7 +78,8 @@ class ConfigurationTest < Minitest::Test
       describe_payload: ->(payload, **) { payload },
       skill_policy: ->(skill:, access_grant:) { skill && access_grant },
       catalog_metric_resources: [:widgets, "widgets"],
-      list_parent_id_types: [:Page, "Page"]
+      list_parent_id_types: [:Page, "Page"],
+      usage_log_retention: 45.days
     )
 
     assert_equal "/.well-known/oauth-protected-resource/mcp", @configuration.oauth_protected_resource_path
@@ -92,6 +96,20 @@ class ConfigurationTest < Minitest::Test
     assert_equal ["widgets"], @configuration.to_h[:catalog_metric_resources]
     assert_equal ["Page"], @configuration.list_parent_id_types
     assert_equal ["Page"], @configuration.to_h[:list_parent_id_types]
+    assert_equal 45.days, @configuration.usage_log_retention
+    assert_equal 45.days, @configuration.to_h[:usage_log_retention]
+  end
+
+  def test_usage_log_retention_must_be_a_positive_duration
+    [nil, 0, 0.days, -2.days, 30, "30.days", :indefinite].each do |retention|
+      @configuration.usage_log_retention = retention
+      error = assert_raises(ArgumentError) { @configuration.validate! }
+      assert_includes error.message, "usage_log_retention must be a positive duration"
+    end
+
+    @configuration.usage_log_retention = 45.days
+    assert_nil @configuration.validate!
+    assert_equal 45.days, @configuration.usage_log_retention
   end
 
   def test_resources_page_size_must_be_a_positive_integer

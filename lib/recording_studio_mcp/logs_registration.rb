@@ -6,7 +6,6 @@ module RecordingStudioMcp
     SUMMARY_MODEL = "RecordingStudioMcp::UsageDailyMetric"
     AGGREGATION_NAME = "mcp/usage_daily"
     OWNER = "RecordingStudioMcp"
-    LOG_RETENTION = 30.days
     USAGE_MEASUREMENTS = {
       call_count: :count,
       failed_count: { sum: :failed_count },
@@ -49,12 +48,13 @@ module RecordingStudioMcp
     end
 
     def register_log!
+      RecordingStudioMcp.configuration.validate_usage_log_retention!
       RecordingStudioLogs.register(
         model: SOURCE_MODEL,
         timestamp_column: :occurred_at,
         partition_interval: nil,
         owner: OWNER,
-        retention: LOG_RETENTION,
+        retention: RecordingStudioMcp.configuration.usage_log_retention,
         aggregatable: AGGREGATABLE
       )
     end
