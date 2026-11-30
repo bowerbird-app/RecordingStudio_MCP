@@ -46,16 +46,6 @@ module RecordingStudioMcp
     end
     private_class_method :named_tree_tags
 
-    def typeless_named_tree_tags(registration, api)
-      return tree_tags unless registration&.target&.action?
-
-      action = RecordingStudioApi.capability_action(registration.target.value, api: api)
-      return tree_tags unless action
-
-      listed_tags(action).presence || endpoint_group_names(action, api).presence || tree_tags
-    end
-    private_class_method :typeless_named_tree_tags
-
     def named_action_tag_suffix(registration, api, type_name)
       return unless registration.target.action?
 

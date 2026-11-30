@@ -166,6 +166,43 @@ class ToolDocsTest < Minitest::Test
     end
   end
 
+  def test_typeless_named_tool_uses_openapi_for_tags_not_the_owner_type
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      RecordingStudioApi.register_capability_action(
+        :accept_terms,
+        capability: :accessible,
+        handler: ->(_context) { { json: { ok: true } } },
+        openapi: { summary: "Accept terms" },
+        openapi_for: lambda { |type:, action:|
+          next {} unless type.to_s == "Workspace" && action.present?
+
+          { tags: ["Terms"], tag: { group: "Terms" } }
+        }
+      )
+      register_tree_type("Workspace", capability_actions: %i[accept_terms])
+      RecordingStudioMcp.register_tool(
+        name: "accept_terms",
+        action: :accept_terms,
+        title: "Accept terms",
+        description: "Accept the current terms.",
+        input: {},
+        output: "ok"
+      )
+      ensure_tree_server(:public, extra_tools: %w[accept_terms])
+      spec = RecordingStudioMcp::Documentation.openapi(api: :public)
+      tools = spec.dig("x-mcp", "tools").index_by { |tool| tool["name"] }
+      tag_names = spec.fetch("tags").map { |tag| tag["name"] }
+
+      assert_equal ["Terms"], tools.fetch("accept_terms")["tags"]
+      assert_includes tag_names, "Terms"
+      refute_equal ["Overview"], tools.fetch("accept_terms")["tags"]
+      refute_equal ["Workspace"], tools.fetch("accept_terms")["tags"]
+      refute_includes tools.fetch("accept_terms")["tags"], "Workspace"
+      assert_equal ["Overview"], tools.fetch("list")["tags"]
+    end
+  end
+
   def test_typeless_named_tool_without_tags_stays_in_overview
     with_isolated_api_configuration do
       RecordingStudioApi.configuration.api :public

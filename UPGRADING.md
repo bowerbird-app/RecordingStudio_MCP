@@ -4,7 +4,7 @@
 
 Previous version is `0.53.0`. No MCP migration.
 
-A typeless named action tool on public or operations docs uses the capability action's OpenAPI `tags`, then `tag.group`, the same order as endpoint tools. Set `tags: ["Terms"]` (or a shared `tag.group`) to place it in that sidebar group. Without those tags it stays under Overview. Typed named tools are unchanged.
+A typeless named action tool on public or operations docs uses the capability action's OpenAPI `tags`, then `tag.group`, the same order as endpoint tools. Those fields may sit on the action `openapi` hash or on `openapi_for` for an enabled type (for example `tags: ["Terms"]` with `tag: { group: "Terms" }`). Without those tags it stays under Overview. Typed named tools are unchanged.
 
 ## 0.53.0
 

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.53.1] - 2026-11-30
 
 ### Changed
-- Typeless named action tools on public and operations MCP docs use that action's OpenAPI tags: explicit `tags`, then `tag.group`, the same resolution as endpoint tools. Untagged typeless named tools stay under Overview.
+- Typeless named action tools on public and operations MCP docs use that action's OpenAPI tags: explicit `tags`, then `tag.group`, the same resolution as endpoint tools. Tags may come from the action `openapi` hash or from `openapi_for` for an enabled type. Untagged typeless named tools stay under Overview.
 
 ### Upgrade notes
 - Bump to `0.53.1`. Previous version is `0.53.0`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
