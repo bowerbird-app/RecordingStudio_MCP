@@ -117,6 +117,66 @@ class ToolDocsTest < Minitest::Test
     assert_nil schema
   end
 
+  def test_typeless_named_tool_uses_explicit_openapi_tags
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      RecordingStudioApi.configuration.api :operations
+      %i[public operations].each do |api|
+        register_typeless_named_action(:accept_terms, api: api, openapi: { tags: ["Terms"] })
+        tools = docs_tools(api)
+
+        assert_equal ["Terms"], tools.fetch("accept_terms")["tags"], api.to_s
+        assert_equal ["Overview"], tools.fetch("list")["tags"], api.to_s
+      end
+    end
+  end
+
+  def test_typeless_named_tool_uses_tag_group_like_endpoint_tags
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      RecordingStudioApi.register_endpoint(
+        :list_terms,
+        http_verb: :get,
+        path: "terms",
+        openapi: { tag: { group: "Terms" }, tags: ["Terms"] },
+        handler: ->(_context) { { records: [] } }
+      )
+      register_ping_capability
+      register_typeless_named_action(
+        :accept_terms,
+        openapi: { tag: { group: "Terms" } },
+        capability_actions: %i[accept_terms ping]
+      )
+      ping_page = RecordingStudioMcp.tool_name("Page", :ping)
+      RecordingStudioMcp.register_tool(
+        name: ping_page,
+        type: "Page",
+        action: :ping,
+        title: "Ping page",
+        description: "Ping a page.",
+        input: {},
+        output: "ok"
+      )
+      ensure_tree_server(:public, extra_tools: %w[accept_terms] + [ping_page])
+      tools = docs_tools(:public)
+
+      assert_equal ["Terms"], tools.fetch("accept_terms")["tags"]
+      assert_equal ["Page"], tools.fetch(ping_page)["tags"]
+      assert_equal ["Overview"], tools.fetch("list")["tags"]
+    end
+  end
+
+  def test_typeless_named_tool_without_tags_stays_in_overview
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      register_typeless_named_action(:accept_terms, openapi: {})
+      tools = docs_tools(:public)
+
+      assert_equal ["Overview"], tools.fetch("accept_terms")["tags"]
+      assert_equal ["Overview"], tools.fetch("list")["tags"]
+    end
+  end
+
   def test_endpoint_output_schema_prefers_200_among_multiple_2xx
     schema = RecordingStudioMcp::ToolDocs.endpoint_output_schema(
       endpoint_with_responses(
@@ -127,6 +187,38 @@ class ToolDocsTest < Minitest::Test
 
     assert_equal "array", schema.dig(:properties, :chats, :type)
     refute schema.dig(:properties, :created)
+  end
+
+  def register_typeless_named_action(name, openapi:, api: :public, capability_actions: nil)
+    RecordingStudioApi.register_capability_action(
+      name,
+      capability: :accessible,
+      api: api,
+      handler: ->(_context) { { json: { ok: true } } },
+      openapi: openapi
+    )
+    allow_sensitive = api.to_s == "operations"
+    register_tree_type(
+      "Page",
+      api: api,
+      capability_actions: capability_actions || [name],
+      allow_sensitive: allow_sensitive
+    )
+    unless RecordingStudioMcp.configuration.tool(name.to_s)
+      RecordingStudioMcp.register_tool(
+        name: name.to_s,
+        action: name,
+        title: name.to_s.tr("_", " ").capitalize,
+        description: "Typeless named action.",
+        input: {},
+        output: "ok"
+      )
+    end
+    ensure_tree_server(api, extra_tools: [name.to_s], allow_sensitive: allow_sensitive)
+  end
+
+  def docs_tools(api)
+    RecordingStudioMcp::Documentation.openapi(api: api).dig("x-mcp", "tools").index_by { |tool| tool["name"] }
   end
 
   def json_object_schema(**properties)
