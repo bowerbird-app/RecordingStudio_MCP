@@ -24,7 +24,8 @@ module RecordingStudioMcp
 
     attr_accessor :oauth_protected_resource_path, :oauth_engine_mount_path, :mcp_mount_path, :protocol_version,
                   :allowed_origins, :instructions_suffix, :describe_payload, :skill_policy, :events_enabled,
-                  :event_subscription_ttl, :event_subscriptions_per_principal, :event_callback_host_allowed
+                  :event_subscription_ttl, :event_subscriptions_per_principal, :event_callback_host_allowed,
+                  :usage_log_retention
     attr_reader :catalog_metric_resources, :list_parent_id_types, :skill_catalog, :event_catalog,
                 :tools, :types, :mcp_skills, :servers
 
@@ -65,8 +66,16 @@ module RecordingStudioMcp
 
     def validate!
       documentation.validate!
+      validate_usage_log_retention!
       catalogs.build!
       nil
+    end
+
+    def validate_usage_log_retention!
+      retention = usage_log_retention
+      return if retention.is_a?(ActiveSupport::Duration) && retention.positive?
+
+      raise ArgumentError, "usage_log_retention must be a positive duration, such as 30.days"
     end
 
     def self.legacy_protocol?(version)

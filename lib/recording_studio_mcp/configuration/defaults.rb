@@ -31,8 +31,8 @@ module RecordingStudioMcp
         @event_subscription_ttl = 24.hours
         @event_subscriptions_per_principal = 50
         @event_callback_host_allowed = nil
-        @catalog_metric_resources = nil
-        @list_parent_id_types = nil
+        @catalog_metric_resources = @list_parent_id_types = nil
+        @usage_log_retention = 30.days
       end
 
       def core_settings
@@ -56,7 +56,7 @@ module RecordingStudioMcp
           event_subscriptions_per_principal: event_subscriptions_per_principal,
           event_callback_host_allowed: event_callback_host_allowed,
           catalog_metric_resources: catalog_metric_resources, list_parent_id_types: list_parent_id_types,
-          resources_page_size: resources_page_size
+          resources_page_size: resources_page_size, usage_log_retention: usage_log_retention
         }
       end
     end

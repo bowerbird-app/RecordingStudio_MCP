@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-11-30
+
+### Added
+- `config.usage_log_retention` sets how long raw MCP usage logs are kept. The default is 30 days, and RecordingStudioLogs registers that duration. A value that is not a positive duration raises at boot.
+
+### Upgrade notes
+- Bump to `0.53.0`. Previous version is `0.52.4`. No MCP migration. Hosts that omit `config.usage_log_retention` keep 30 days. Set a positive duration such as `90.days` to keep raw logs longer. `LogsRegistration::LOG_RETENTION` is gone. Pruning still runs only when the host schedules Logs `RetentionCleanupJob`. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.52.4] - 2026-11-27
 
 ### Fixed
@@ -1471,7 +1479,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.4...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...HEAD
+[0.53.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.4...v0.53.0
 [0.52.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.3...v0.52.4
 [0.52.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.2...v0.52.3
 [0.52.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.1...v0.52.2
