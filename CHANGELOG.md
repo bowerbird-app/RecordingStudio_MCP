@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-11-30
+
+### Changed
+- Typeless named action tools on public and operations MCP docs use that action's OpenAPI tags: explicit `tags`, then `tag.group`, the same resolution as endpoint tools. Tags may come from the action `openapi` hash or from `openapi_for` for an enabled type. Untagged typeless named tools stay under Overview.
+
+### Upgrade notes
+- Bump to `0.53.1`. Previous version is `0.53.0`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.53.0] - 2026-11-30
 
 ### Added
@@ -1479,7 +1487,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...HEAD
+[0.53.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...v0.53.1
 [0.53.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.4...v0.53.0
 [0.52.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.3...v0.52.4
 [0.52.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.2...v0.52.3

@@ -35,7 +35,7 @@ module RecordingStudioMcp
       catalog = Catalog.new(api: api)
       registration = catalog.resolved_server&.tool(name)&.registration
       type_name = registration&.type.to_s
-      return tree_tags if type_name.blank?
+      return typeless_named_tree_tags(registration, api) if type_name.blank?
 
       action_tags(
         type_name,
