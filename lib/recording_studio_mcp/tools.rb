@@ -341,7 +341,8 @@ module RecordingStudioMcp
         idempotent: read_only_target?(registration) || idempotency_advertised?(catalog, registration),
         required: required,
         properties: properties,
-        api: catalog.api
+        api: catalog.api,
+        registration: registration
       }
       options[:additional_properties] = false if registration.target.action?
       options
@@ -640,7 +641,14 @@ module RecordingStudioMcp
     end
 
     def attach_meta(payload, options)
-      attach_ui_meta(payload, options[:name], options[:api])
+      registration = options[:registration]
+      crud = registration&.target&.operation?
+      attach_ui_meta(
+        payload,
+        crud ? registration.target.value : options[:name],
+        options[:api],
+        recordable_type: (registration.type if crud)
+      )
       FileParams.annotate(payload)
       payload
     end
@@ -650,10 +658,10 @@ module RecordingStudioMcp
       TREE_NAMES.include?(name) || name == Catalogs::READ_SKILL_NAME
     end
 
-    def attach_ui_meta(payload, action_name, api)
-      return if action_name.blank? || builtin_tool?(action_name)
+    def attach_ui_meta(payload, action_name, api, recordable_type: nil)
+      return if action_name.blank? || builtin_tool?(payload[:name])
 
-      uri = McpUi.resource_uri_for(action_name: action_name, api: api)
+      uri = McpUi.resource_uri_for(action_name: action_name, api: api, recordable_type: recordable_type)
       return if uri.blank?
 
       payload[:_meta] = (payload[:_meta] || {}).merge(ui: { resourceUri: uri })

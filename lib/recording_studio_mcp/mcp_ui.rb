@@ -63,10 +63,12 @@ module RecordingStudioMcp
       rest.tr("/", ".")
     end
 
-    def resource_uri_for(action_name:, api:, version: nil)
+    def resource_uri_for(action_name:, api:, version: nil, recordable_type: nil)
       return unless loaded?
 
-      widget = find(RecordingStudioApi.ui_for(action_name, api: api, version: version))
+      widget = find(
+        RecordingStudioApi.ui_for(action_name, api: api, version: version, recordable_type: recordable_type)
+      )
       return unless widget
 
       resource_uri(widget)

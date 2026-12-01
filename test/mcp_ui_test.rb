@@ -275,6 +275,72 @@ class McpUiTest < Minitest::Test
     end
   end
 
+  def test_named_crud_tools_get_ui_meta_when_operations_register_ui
+    with_isolated_api_configuration do
+      register_tree_type(
+        "PressKit",
+        operations: {
+          show: { ui: "presskits.show" },
+          create: { ui: "presskits.create" },
+          update: { ui: "presskits.update" }
+        }
+      )
+      RecordingStudioApi.register_default_resource_actions!(api: :public)
+      %i[show create update].each do |operation|
+        name = RecordingStudioMcp.tool_name("PressKit", operation)
+        RecordingStudioMcp.register_tool(
+          name: name,
+          type: "PressKit",
+          operation: operation,
+          title: "#{operation.to_s.capitalize} press kit",
+          description: "#{operation.to_s.capitalize} a press kit.",
+          input: {},
+          output: "the kit"
+        )
+      end
+      ensure_tree_server(
+        :public,
+        extra_tools: %i[show create update].map { |operation| RecordingStudioMcp.tool_name("PressKit", operation) }
+      )
+      McpUiSupport::FakeUi.register("presskits.show")
+      McpUiSupport::FakeUi.register("presskits.create")
+      McpUiSupport::FakeUi.register("presskits.update")
+
+      tools = RecordingStudioMcp::ToolSurface.for(api: :public).tool_definitions
+      show = tools.find { |entry| entry[:name] == RecordingStudioMcp.tool_name("PressKit", :show) }
+      create = tools.find { |entry| entry[:name] == RecordingStudioMcp.tool_name("PressKit", :create) }
+      update = tools.find { |entry| entry[:name] == RecordingStudioMcp.tool_name("PressKit", :update) }
+
+      assert_match(%r{\Aui://presskits/show\?v=}, show.dig(:_meta, :ui, :resourceUri))
+      assert_match(%r{\Aui://presskits/create\?v=}, create.dig(:_meta, :ui, :resourceUri))
+      assert_match(%r{\Aui://presskits/update\?v=}, update.dig(:_meta, :ui, :resourceUri))
+    end
+  end
+
+  def test_named_crud_tool_without_operation_ui_has_no_meta
+    with_isolated_api_configuration do
+      register_tree_type("PressKit", operations: %i[show create update])
+      RecordingStudioApi.register_default_resource_actions!(api: :public)
+      name = RecordingStudioMcp.tool_name("PressKit", :show)
+      RecordingStudioMcp.register_tool(
+        name: name,
+        type: "PressKit",
+        operation: :show,
+        title: "Show press kit",
+        description: "Show a press kit.",
+        input: {},
+        output: "the kit"
+      )
+      ensure_tree_server(:public, extra_tools: [name])
+      McpUiSupport::FakeUi.register("presskits.show")
+
+      tool = RecordingStudioMcp::ToolSurface.for(api: :public).tool_definitions.find { |entry| entry[:name] == name }
+
+      refute_nil tool
+      refute tool.key?(:_meta)
+    end
+  end
+
   def test_normal_tools_call_is_unchanged
     with_isolated_api_configuration do
       RecordingStudioApi.register_endpoint(
