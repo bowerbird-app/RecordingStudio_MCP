@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-01
+
+### Added
+- Named CRUD tools (`show_press_kit`, create, update) advertise MCP Apps `_meta.ui.resourceUri` when the type registers per-operation `ui:` and that widget resolves. Lookup uses `RecordingStudioApi.ui_for` with `recordable_type`. Action and endpoint tools are unchanged.
+
+### Changed
+- Gemspec floor for `recording_studio_api` is `>= 1.25.0, < 2.0`. Development lockfiles pin git tag `v1.25.0`. Hosts that want widgets pin `recording_studio_mcp_ui` to tag `v0.10.0`.
+
+### Upgrade notes
+- Bump to `0.54.0`. Previous version is `0.53.1`. No MCP migration. Upgrade `recording_studio_api` to `>= 1.25.0`. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.53.1] - 2026-11-30
 
 ### Changed
@@ -1487,7 +1498,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...HEAD
+[0.54.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...v0.54.0
 [0.53.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...v0.53.1
 [0.53.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.4...v0.53.0
 [0.52.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.3...v0.52.4

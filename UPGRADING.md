@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.0
+
+Previous version is `0.53.1`. No MCP migration.
+
+Hosts must upgrade `recording_studio_api` to `>= 1.25.0`. Named CRUD tools advertise `_meta.ui.resourceUri` when the type registration sets per-operation `ui:` (`operations: { show: { ui: ... }, create: {...}, update: {...} }`) and MCP UI can resolve that widget. Action and endpoint tools are unchanged. Hosts that want widgets pin `recording_studio_mcp_ui` to tag `v0.10.0`.
+
 ## 0.53.1
 
 Previous version is `0.53.0`. No MCP migration.

@@ -17,7 +17,9 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
       actor: @staff,
       role: :admin
     )
-    @workspace_root, @workspace_access = create_access_recording_for(user: @staff)
+    @workspace_member = create_user
+    @workspace_root, @workspace_access = create_access_recording_for(user: @workspace_member)
+    Current.actor = @staff
 
     RecordingStudioMcp::UsageDailyMetric.delete_all
     @day_one = Date.current - 2
@@ -33,9 +35,14 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
     @workspace_operations_token = issue_token(
       client: @workspace_ops_client,
       access_recording: @workspace_access,
-      api: "operations"
+      api: "operations",
+      user: @workspace_member
     )
-    @public_token = issue_token(client: @public_client, access_recording: @workspace_access)
+    @public_token = issue_token(
+      client: @public_client,
+      access_recording: @workspace_access,
+      user: @workspace_member
+    )
     Current.actor = nil
   end
 
@@ -537,10 +544,10 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
     { "Authorization" => "Bearer #{token}", "Accept" => "application/json" }
   end
 
-  def issue_token(client:, access_recording:, api: "public")
+  def issue_token(client:, access_recording:, api: "public", user: @staff)
     approved = approve_delegated_oauth(
       oauth_client: client,
-      user: @staff,
+      user: user,
       access_recording: access_recording,
       pkce: @pkce
     )
