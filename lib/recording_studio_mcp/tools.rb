@@ -643,9 +643,10 @@ module RecordingStudioMcp
     def attach_meta(payload, options)
       registration = options[:registration]
       crud = registration&.target&.operation?
+      action = registration&.target&.action?
       attach_ui_meta(
         payload,
-        crud ? registration.target.value : options[:name],
+        crud || action ? registration.target.value : options[:name],
         options[:api],
         recordable_type: (registration.type if crud)
       )

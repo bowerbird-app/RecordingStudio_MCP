@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1] - 2026-12-02
+
+### Fixed
+- Named capability tools advertise MCP Apps `_meta.ui.resourceUri` from the registered action (`edit_section` for `kit_section_edit`), not the advertised tool name. Unrenamed capability tools and named CRUD tools are unchanged.
+
+### Upgrade notes
+- Bump to `0.54.1`. Previous version is `0.54.0`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.0] - 2026-12-01
 
 ### Added
@@ -1498,7 +1506,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...HEAD
+[0.54.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...v0.54.1
 [0.54.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...v0.54.0
 [0.53.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...v0.53.1
 [0.53.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.52.4...v0.53.0

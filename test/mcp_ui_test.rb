@@ -245,15 +245,10 @@ class McpUiTest < Minitest::Test
       RecordingStudioApi.register_capability_action(
         :clear_embargo,
         capability: :accessible,
-        handler: ->(_context) { { json: { ok: true } } }
-      )
-      clear_embargo = RecordingStudioMcp.tool_name("PressKit", :clear_embargo)
-      RecordingStudioApi.register_capability_action(
-        clear_embargo,
-        capability: :accessible,
         handler: ->(_context) { { json: { ok: true } } },
         ui: "presskits.clear_embargo"
       )
+      clear_embargo = RecordingStudioMcp.tool_name("PressKit", :clear_embargo)
       register_tree_type("PressKit", operations: %i[index show], capability_actions: %i[clear_embargo])
       RecordingStudioMcp.register_tool(
         name: clear_embargo,
@@ -272,6 +267,35 @@ class McpUiTest < Minitest::Test
 
       refute_nil tool
       assert_match(%r{\Aui://presskits/clear_embargo\?v=}, tool.dig(:_meta, :ui, :resourceUri))
+    end
+  end
+
+  def test_renamed_capability_tool_gets_action_ui_meta
+    with_isolated_api_configuration do
+      RecordingStudioApi.register_capability_action(
+        :edit_section,
+        capability: :accessible,
+        handler: ->(_context) { { json: { ok: true } } },
+        ui: "kit_sections.edit"
+      )
+      register_tree_type("KitSection", operations: %i[index show], capability_actions: %i[edit_section])
+      RecordingStudioMcp.register_tool(
+        name: "kit_section_edit",
+        type: "KitSection",
+        action: :edit_section,
+        title: "Edit kit section",
+        description: "Edit this kit section.",
+        input: {},
+        output: "the section"
+      )
+      ensure_tree_server(:public, extra_tools: ["kit_section_edit"])
+      McpUiSupport::FakeUi.register("kit_sections.edit")
+
+      tools = RecordingStudioMcp::ToolSurface.for(api: :public).tool_definitions
+      tool = tools.find { |entry| entry[:name] == "kit_section_edit" }
+
+      refute_nil tool
+      assert_match(%r{\Aui://kit_sections/edit\?v=}, tool.dig(:_meta, :ui, :resourceUri))
     end
   end
 
