@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.1
+
+Previous version is `0.54.0`. No MCP migration.
+
+Named capability tools look up MCP Apps widgets with the registered action name (`edit_section`), not the advertised tool name (`kit_section_edit`). Hosts that rename tools keep `_meta.ui.resourceUri` when the action registers `ui:`. Named CRUD tools and endpoint tools are unchanged.
+
 ## 0.54.0
 
 Previous version is `0.53.1`. No MCP migration.
