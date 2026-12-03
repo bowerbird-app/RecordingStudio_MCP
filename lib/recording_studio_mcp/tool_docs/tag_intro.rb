@@ -14,7 +14,7 @@ module RecordingStudioMcp
       state = tag_state(page, group_tags)
       grouped = grouped_type_entries(page, state)
       grouped.each_with_object({}) do |(tag, entries), copy|
-        texts = type_sections_for(entries, state)
+        texts = type_sections_for(entries, state, tag)
         copy[tag] = texts.join("\n\n") if texts.any?
       end
     end
@@ -33,9 +33,10 @@ module RecordingStudioMcp
     end
     private_class_method :grouped_type_entries
 
-    def type_sections_for(entries, state)
-      prefix = entries.size > 1
-      entries.filter_map do |entry|
+    def type_sections_for(entries, state, tag)
+      shown = intro_types_for(entries, tag)
+      prefix = shown.size > 1
+      shown.filter_map do |entry|
         text = Documentation::Openapi::TypeOperationLines.section_for(
           entry, entry["type"].to_s, state[:context]
         )
@@ -45,6 +46,12 @@ module RecordingStudioMcp
       end
     end
     private_class_method :type_sections_for
+
+    def intro_types_for(entries, tag)
+      home = entries.select { |entry| entry["type"].to_s == tag.to_s }
+      home.any? ? home : entries
+    end
+    private_class_method :intro_types_for
 
     def tag_state(page, group_tags)
       {

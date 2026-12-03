@@ -37,21 +37,18 @@ module RecordingStudioMcp
       type_name = registration&.type.to_s
       return typeless_named_tree_tags(registration, api) if type_name.blank?
 
-      action_tags(
-        type_name,
-        api: api,
-        type_names: catalog.type_names,
-        tag_suffix: named_action_tag_suffix(registration, api, type_name)
-      )
+      named_tree_sidebar_tags(registration, api, type_name, catalog.type_names)
     end
     private_class_method :named_tree_tags
 
-    def named_action_tag_suffix(registration, api, type_name)
-      return unless registration.target.action?
+    def named_tree_sidebar_tags(registration, api, type_name, type_names)
+      suffix = named_docs_tag_suffix(registration, api, type_name)
+      tags = action_tags(type_name, api: api, type_names: type_names, tag_suffix: suffix)
+      return tags unless registration.target.operation? && suffix.present?
 
-      Documentation::Openapi::ActionDocs.tag_suffix(registration.target.value, api, type_name)
+      (action_tags(type_name, api: api, type_names: type_names) + tags).uniq
     end
-    private_class_method :named_action_tag_suffix
+    private_class_method :named_tree_sidebar_tags
 
     def openapi_extras(_entry, tool, surface = nil)
       extras = {}

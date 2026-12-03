@@ -1467,6 +1467,83 @@ class DocumentationTest < Minitest::Test
     end
   end
 
+  def test_openapi_suffixes_a_crud_sidebar_group_from_the_type_docs_entry
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      register_tree_type(
+        "PressCenter",
+        operations: %i[index show create update],
+        openapi: {
+          tags: ["Press Center"],
+          create: { tag_suffix: "Styling" },
+          update: { tag_suffix: "Styling" }
+        }
+      )
+      RecordingStudioApi.register_default_resource_actions!(api: :public)
+      create_name = RecordingStudioMcp.tool_name("PressCenter", :create)
+      update_name = RecordingStudioMcp.tool_name("PressCenter", :update)
+      show_name = RecordingStudioMcp.tool_name("PressCenter", :show)
+      [
+        [create_name, :create, "Create press center"],
+        [update_name, :update, "Update press center"],
+        [show_name, :show, "Show press center"]
+      ].each do |name, operation, title|
+        RecordingStudioMcp.register_tool(
+          name: name,
+          type: "PressCenter",
+          operation: operation,
+          title: title,
+          description: title,
+          input: {},
+          output: "ok"
+        )
+      end
+      ensure_tree_server(:public, extra_tools: [create_name, update_name, show_name])
+
+      spec = openapi_with_labels!("PressCenter" => "PressCenter")
+      tools = spec.dig("x-mcp", "tools").index_by { |tool| tool["name"] }
+      tag_names = spec.fetch("tags").map { |tag| tag["name"] }
+      press_center = tag_names.index("Press Center")
+      styling = tag_names.index("Press Center Styling")
+
+      assert_docs_tools_match_live spec
+      assert_equal ["Press Center", "Press Center Styling"], tools.fetch(create_name)["tags"]
+      assert_equal ["Press Center", "Press Center Styling"], tools.fetch(update_name)["tags"]
+      assert_equal ["Press Center"], tools.fetch(show_name)["tags"]
+      refute_includes tools.fetch(create_name).keys, "tag_suffix"
+      refute_includes spec.to_json, "tag_suffix"
+      assert_includes tag_names, "Press Center"
+      assert_includes tag_names, "Press Center Styling"
+      assert_operator press_center, :<, styling
+    end
+  end
+
+  def test_workspace_docs_intro_omits_identity_type_line
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      register_tree_type(
+        "Workspace",
+        operations: %i[index show create update],
+        openapi: { tags: ["Workspace"], description: "A workspace root." }
+      )
+      register_tree_type(
+        "RecordingStudioIdentity::Identity",
+        operations: %i[index show create update],
+        openapi: { tags: ["Workspace"], description: "A public identity." }
+      )
+      carry_sidebar_tag!("Workspace")
+
+      spec = openapi_with_labels!("Workspace" => "Workspace", "RecordingStudioIdentity::Identity" => "Identity")
+      intro = spec.fetch("tags").find { |tag| tag["name"] == "Workspace" }.fetch("description")
+
+      refute_includes intro, "Type: `Identity`"
+      refute_includes intro, "Type: `Workspace`"
+      refute_includes intro, "Identity"
+      assert_includes intro, "A workspace root."
+      assert_includes intro, "Tool: list with type `Workspace`"
+    end
+  end
+
   def tool_lines(text)
     text.to_s.scan(/^Tool: .+$/)
   end

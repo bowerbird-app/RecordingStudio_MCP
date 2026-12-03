@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.2] - 2026-12-03
+
+### Added
+- A named CRUD tool may set `tag_suffix` on that type's OpenAPI `create` or `update` hash. The sidebar tag is `<type group> <suffix>` (`Press Center` and `Styling` become `Press Center Styling`). The tool stays in the unsuffixed group as well. `tag_suffix` is not copied onto the operation.
+
+### Changed
+- When a sidebar tag matches one type's public name, the group intro is only that type, with no `Type:` prefix. Shared tags that are not a type public name still prefix each type.
+
+### Upgrade notes
+- Bump to `0.54.2`. Previous version is `0.54.1`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.1] - 2026-12-02
 
 ### Fixed
@@ -1506,7 +1517,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...HEAD
+[0.54.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...v0.54.2
 [0.54.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...v0.54.1
 [0.54.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...v0.54.0
 [0.53.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.0...v0.53.1
