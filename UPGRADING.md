@@ -1,5 +1,13 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.2
+
+Previous version is `0.54.1`. No MCP migration.
+
+A named CRUD tool reads `tag_suffix` from that type's OpenAPI docs entry for the operation (`openapi[:create]` / `openapi[:update]`), the same key Scalar already overlays. The suffixed sidebar group is the type group, a space, and the suffix (`Press Center` and `Styling` become `Press Center Styling`). The unsuffixed group stays on the tool as well. Capability action `tag_suffix` still replaces the type group. `tag_suffix` is not copied onto the operation.
+
+When a sidebar tag's name is one type's public name, that group's intro is only that type's describe section, with no `Type:` line. Other types that share the tag still keep their tools in the group.
+
 ## 0.54.1
 
 Previous version is `0.54.0`. No MCP migration.

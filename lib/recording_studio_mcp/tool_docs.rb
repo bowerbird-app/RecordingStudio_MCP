@@ -7,6 +7,7 @@ require_relative "tool_docs/typeless"
 require_relative "tool_docs/listing"
 require_relative "tool_docs/tag_groups"
 require_relative "tool_docs/tag_intro"
+require_relative "tool_docs/tag_suffix"
 
 module RecordingStudioMcp
   module ToolDocs
