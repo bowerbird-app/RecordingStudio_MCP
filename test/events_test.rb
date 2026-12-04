@@ -5,6 +5,18 @@ require "test_helper"
 class EventsTest < Minitest::Test
   FakeRecording = Struct.new(:id, :recordable_type, :published)
 
+  def test_register_inbox_changed_uses_the_built_in_webhook
+    with_isolated_mcp_configuration do
+      registration = RecordingStudioMcp.register_event("inbox changed")
+
+      assert_equal "inbox changed", registration.name
+      assert registration.inbox?
+      refute registration.built_in_save?
+      assert_equal "inbox.changed", registration.webhook.name
+      assert_equal({}, registration.webhook.arguments_schema["properties"])
+    end
+  end
+
   def test_register_event_stores_a_host_event
     with_isolated_mcp_configuration do
       registration = RecordingStudioMcp.register_event("recording updated")

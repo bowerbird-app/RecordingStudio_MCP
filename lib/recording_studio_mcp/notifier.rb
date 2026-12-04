@@ -25,7 +25,16 @@ module RecordingStudioMcp
       Fanout.publish(event_name: registration.name, recording_id: recording.id, recording: recording)
     end
 
-    def deliver_local(event_name:, recording_id:, recording: nil)
+    def notify_inbox(actor)
+      return if actor.nil?
+      return unless Inbox.registered?
+
+      Fanout.publish(event_name: Events::INBOX_CHANGED, actor: actor)
+    end
+
+    def deliver_local(event_name:, recording_id: nil, recording: nil, actor: nil)
+      return deliver_inbox(actor) if Inbox.event?(event_name)
+
       loaded = recording_for_delivery(event_name, recording_id, recording)
       return if loaded.nil?
 
@@ -54,6 +63,27 @@ module RecordingStudioMcp
       connection.finish!
     end
     private_class_method :enqueue_if_watching
+
+    def deliver_inbox(actor)
+      return if actor.nil?
+      return unless Inbox.registered?
+
+      Connections.each { |connection| enqueue_inbox(connection, actor) }
+    end
+    private_class_method :deliver_inbox
+
+    def enqueue_inbox(connection, actor)
+      return unless connection.subscribed?(Inbox::URI)
+
+      grant = connection.access_grant
+      return unless Inbox.same_actor?(Inbox.actor_for(grant), actor)
+      return unless Inbox.authorized?(grant)
+
+      connection.try_enqueue_updated(Inbox::URI)
+    rescue StandardError
+      connection.finish!
+    end
+    private_class_method :enqueue_inbox
 
     def recording_from(event)
       return event.recording if event.respond_to?(:recording) && event.recording

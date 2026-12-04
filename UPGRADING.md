@@ -1,5 +1,15 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.3
+
+Previous version is `0.54.2`. No MCP migration.
+
+This gem registers `inbox changed` at boot. A connected client watches this account's inbox with `inbox://` on SSE / `subscriptions/listen`, or with `events/subscribe` to `inbox.changed` and empty arguments. There is no new MCP tool and no new Notifications delivery channel.
+
+When an in-app inbox row is created, Notifications should call `RecordingStudioMcp.notify_inbox_changed(actor:)` with the same actor inbox tools use (`access_grant.actor`). The push says the inbox changed. It does not include title or body. A client that is not listening and has no webhook subscription is not pushed. Hosts without Notifications do not call the hook.
+
+`recording.updated` still needs `recording_id`. Do not turn `config.events_enabled` on in featured_in for this.
+
 ## 0.54.2
 
 Previous version is `0.54.1`. No MCP migration.

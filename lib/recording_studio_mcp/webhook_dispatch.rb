@@ -9,13 +9,18 @@ module RecordingStudioMcp
 
     module_function
 
-    def enqueue(event_name:, recording_id:, recording: nil)
+    def enqueue(event_name:, recording_id: nil, recording: nil, actor: nil)
       return unless RecordingStudioMcp.configuration.events_enabled
       return unless ready?
 
       registration = RecordingStudioMcp.configuration.event_catalog.fetch(event_name)
       webhook = registration&.webhook
       return if webhook.nil?
+
+      if Inbox.event?(event_name)
+        enqueue_inbox(webhook.name, actor)
+        return
+      end
 
       loaded = recording || find_recording(recording_id)
       return if loaded.nil?
@@ -47,18 +52,44 @@ module RecordingStudioMcp
     end
     private_class_method :enqueue_subscription
 
-    def queue_delivery(subscription_id:, recording_id:, event_id:)
+    def enqueue_inbox(webhook_name, actor)
+      return if actor.nil?
+
+      subscriptions_for(webhook_name).each do |subscription|
+        next unless inbox_actor_match?(subscription, actor)
+
+        queue_delivery(
+          subscription_id: subscription.id,
+          event_id: "evt_#{SecureRandom.hex(16)}",
+          actor_type: actor.class.name,
+          actor_id: actor.id.to_s
+        )
+      end
+    end
+    private_class_method :enqueue_inbox
+
+    def queue_delivery(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
       DeliverEventWebhookJob.perform_later(
-        subscription_id: subscription_id,
-        recording_id: recording_id,
-        event_id: event_id
+        **{
+          subscription_id: subscription_id,
+          recording_id: recording_id,
+          event_id: event_id,
+          actor_type: actor_type,
+          actor_id: actor_id
+        }.compact
       )
     end
 
-    def body_for(subscription:, recording_id:, event_id:)
-      return if subscription.nil? || recording_id.blank? || event_id.blank?
+    def body_for(subscription:, event_id:, recording_id: nil)
+      return if subscription.nil? || event_id.blank?
 
-      body = serialized_body(name: subscription.event_name, recording_id: recording_id, event_id: event_id)
+      body = if Inbox.webhook_event?(subscription.event_name)
+               serialized_inbox_body(name: subscription.event_name, event_id: event_id)
+             else
+               return if recording_id.blank?
+
+               serialized_body(name: subscription.event_name, recording_id: recording_id, event_id: event_id)
+             end
       return body if body.bytesize <= MAX_BODY_BYTES
 
       subscription.record_failure!(message: "payload exceeds 256 KiB")
@@ -81,12 +112,30 @@ module RecordingStudioMcp
     end
     private_class_method :serialized_body
 
-    def delivery_allowed?(subscription:, recording_id:)
-      return false if subscription.nil? || !subscription.active?
-      return false if recording_id.blank?
-      return false unless still_accessible?(subscription, RECORDING_REF.new(recording_id))
+    def serialized_inbox_body(name:, event_id:)
+      JSON.generate(
+        {
+          "eventId" => event_id,
+          "name" => name,
+          "timestamp" => Time.now.utc.iso8601,
+          "data" => { "changed" => true },
+          "cursor" => nil
+        }
+      )
+    end
+    private_class_method :serialized_inbox_body
 
-      true
+    def delivery_allowed?(subscription:, recording_id: nil, actor: nil)
+      return false if subscription.nil? || !subscription.active?
+
+      if subscription.respond_to?(:event_name) && Inbox.webhook_event?(subscription.event_name)
+        inbox_delivery_allowed?(subscription, actor)
+      else
+        return false if recording_id.blank?
+        return false unless still_accessible?(subscription, RECORDING_REF.new(recording_id))
+
+        true
+      end
     end
 
     def still_accessible?(subscription, recording)
@@ -125,6 +174,35 @@ module RecordingStudioMcp
       )
     end
     private_class_method :access_grant_for
+
+    def inbox_actor_match?(subscription, actor)
+      Inbox.same_actor?(subscription_actor(subscription), actor)
+    end
+    private_class_method :inbox_actor_match?
+
+    def inbox_delivery_allowed?(subscription, actor)
+      return false if actor.nil?
+      return false unless inbox_actor_match?(subscription, actor)
+
+      grant = access_grant_for(subscription)
+      return false if grant.nil?
+      return false unless live_grant?(grant)
+
+      Inbox.actor_may_watch?(grant, actor)
+    end
+    private_class_method :inbox_delivery_allowed?
+
+    def subscription_actor(subscription)
+      args = (subscription.arguments || {}).stringify_keys
+      type_name = args["actor_type"]
+      id = args["actor_id"]
+      return if type_name.blank? || id.blank?
+
+      type_name.constantize.find_by(id: id)
+    rescue NameError, ArgumentError
+      nil
+    end
+    private_class_method :subscription_actor
 
     def principal_for(subscription)
       id = subscription.owner_principal_id

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.3] - 2026-12-04
+
+### Added
+- Connected clients can watch this account's inbox. Subscribe with `inbox://` on the listen stream, or `events/subscribe` to `inbox.changed` with no recording id. `RecordingStudioMcp.notify_inbox_changed(actor:)` is the hook Notifications should call when an in-app inbox row is created for that person. The push says the inbox changed. It does not include the item's title or body. Hosts without Notifications are unchanged; the hook is a no-op unless a client is listening or has a webhook subscription.
+- The engine registers `inbox changed` at boot. `events/list` includes `inbox.changed` when `config.events_enabled` is true. Authorization uses the same `access_grant.actor` as inbox tools, through Accessible, not the webhook `owner_principal_id`.
+
+### Changed
+- `recording.updated` still requires `recording_id`. Resource subscribe and recording saves are unchanged.
+
+### Upgrade notes
+- Bump to `0.54.3`. Previous version is `0.54.2`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.2] - 2026-12-03
 
 ### Added
@@ -1517,7 +1529,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...HEAD
+[0.54.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...v0.54.3
 [0.54.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...v0.54.2
 [0.54.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...v0.54.1
 [0.54.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...v0.54.0

@@ -61,6 +61,7 @@ module RecordingStudioMcp
     # Named-API MCP identities live at `{mcp_mount_path}/apis/{api_key}`.
     config.after_initialize do
       RecordingStudioMcp.configuration.validate!
+      RecordingStudioMcp::Events.install_inbox!
       RecordingStudioMcp::ChangeObserver.install!
       RecordingStudioMcp::PostgresBus.start!
       RecordingStudioMcp::AuthorizedBy.install!
