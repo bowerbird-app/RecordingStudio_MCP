@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.4] - 2026-12-04
+
+### Changed
+- Press Center and Press Kit type pages omit `Tool:` lines for named tools the sidebar already groups under Press Center Settings and Press Kit Settings. Those tools stay in the Settings groups. The Settings groups use the existing grouped-tag intro: "Publishing and embed settings for a press center." and "Publishing, visibility, download, and embargo settings for a press kit."
+
+### Upgrade notes
+- Bump to `0.54.4`. Previous version is `0.54.3`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.3] - 2026-12-04
 
 ### Added
@@ -1529,7 +1537,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...HEAD
+[0.54.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...v0.54.4
 [0.54.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...v0.54.3
 [0.54.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...v0.54.2
 [0.54.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...v0.54.1

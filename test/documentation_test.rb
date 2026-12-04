@@ -1518,6 +1518,97 @@ class DocumentationTest < Minitest::Test
     end
   end
 
+  def test_settings_tools_leave_the_type_page_and_keep_settings_group_copy
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      register_tree_type(
+        "PressCenter",
+        operations: %i[index show],
+        capability_actions: %i[publish embed],
+        openapi: { tags: ["Press Center"], description: "A press center." }
+      )
+      register_tree_type(
+        "RecordingStudioPresskits::PressKit",
+        operations: %i[index show],
+        capability_actions: %i[
+          clear_embargo publish set_embargo set_download set_visibility unpublish update_publishable
+        ],
+        openapi: { tags: ["Press Kit"], description: "A press kit." }
+      )
+      {
+        publish: "Publish",
+        embed: "Embed",
+        clear_embargo: "Clear embargo",
+        set_embargo: "Set embargo",
+        set_download: "Set download",
+        set_visibility: "Set visibility",
+        unpublish: "Unpublish",
+        update_publishable: "Update publishing"
+      }.each do |name, summary|
+        RecordingStudioApi.register_capability_action(
+          name,
+          capability: :accessible,
+          handler: ->(_context) { { json: { ok: true } } },
+          openapi: { summary: summary, tag_suffix: "Settings" }
+        )
+      end
+
+      press_center_tools = {
+        "publish_press_center" => [:publish, "PressCenter"],
+        "embed_press_center" => [:embed, "PressCenter"]
+      }
+      press_kit_tools = {
+        "clear_embargo_press_kit" => [:clear_embargo, "RecordingStudioPresskits::PressKit"],
+        "publish_press_kit" => [:publish, "RecordingStudioPresskits::PressKit"],
+        "set_embargo_press_kit" => [:set_embargo, "RecordingStudioPresskits::PressKit"],
+        "set_press_kit_download" => [:set_download, "RecordingStudioPresskits::PressKit"],
+        "set_press_kit_visibility" => [:set_visibility, "RecordingStudioPresskits::PressKit"],
+        "unpublish_press_kit" => [:unpublish, "RecordingStudioPresskits::PressKit"],
+        "update_press_kit_publishing" => [:update_publishable, "RecordingStudioPresskits::PressKit"]
+      }
+      press_center_tools.merge(press_kit_tools).each do |name, (action, type)|
+        RecordingStudioMcp.register_tool(
+          name: name,
+          type: type,
+          action: action,
+          title: name,
+          description: name,
+          input: {},
+          output: "ok"
+        )
+      end
+      ensure_tree_server(:public, extra_tools: press_center_tools.keys + press_kit_tools.keys)
+      carry_sidebar_tag!("Press Center", "Press Kit")
+
+      spec = openapi_with_labels!(
+        "PressCenter" => "Press Center",
+        "RecordingStudioPresskits::PressKit" => "Press Kit"
+      )
+      tools = spec.dig("x-mcp", "tools").index_by { |tool| tool["name"] }
+      press_center = spec.fetch("tags").find { |tag| tag["name"] == "Press Center" }.fetch("description")
+      press_kit = spec.fetch("tags").find { |tag| tag["name"] == "Press Kit" }.fetch("description")
+      center_settings = spec.fetch("tags").find { |tag| tag["name"] == "Press Center Settings" }
+      kit_settings = spec.fetch("tags").find { |tag| tag["name"] == "Press Kit Settings" }
+
+      assert_docs_tools_match_live spec
+      press_center_tools.each_key do |name|
+        refute_includes press_center, "Tool: #{name}"
+        assert_equal ["Press Center Settings"], tools.fetch(name)["tags"]
+      end
+      press_kit_tools.each_key do |name|
+        refute_includes press_kit, "Tool: #{name}"
+        assert_equal ["Press Kit Settings"], tools.fetch(name)["tags"]
+      end
+      assert_includes press_center, "Tool: list with type `PressCenter`"
+      assert_includes press_kit, "Tool: list with type `PressKit`"
+      assert_equal "Publishing and embed settings for a press center.", center_settings.fetch("description")
+      assert_equal(
+        "Publishing, visibility, download, and embargo settings for a press kit.",
+        kit_settings.fetch("description")
+      )
+    end
+  end
+
   def test_workspace_docs_intro_omits_identity_type_line
     with_isolated_api_configuration do
       RecordingStudioApi.configuration.api :public

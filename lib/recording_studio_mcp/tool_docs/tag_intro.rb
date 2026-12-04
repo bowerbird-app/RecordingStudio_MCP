@@ -4,6 +4,12 @@ module RecordingStudioMcp
   module ToolDocs
     module_function
 
+    SETTINGS_SUFFIX = "Settings"
+    SETTINGS_GROUP_COPY = {
+      "Press Center Settings" => "Publishing and embed settings for a press center.",
+      "Press Kit Settings" => "Publishing, visibility, download, and embargo settings for a press kit."
+    }.freeze
+
     def grouped_tag_copy(page, group_tags:)
       descriptions = type_tag_sections(page, group_tags)
       { descriptions: descriptions, intro_tags: descriptions.keys }
@@ -34,6 +40,14 @@ module RecordingStudioMcp
     private_class_method :grouped_type_entries
 
     def type_sections_for(entries, state, tag)
+      copy = SETTINGS_GROUP_COPY[tag.to_s]
+      return [copy] if copy.present?
+
+      prefixed_type_sections(entries, state, tag)
+    end
+    private_class_method :type_sections_for
+
+    def prefixed_type_sections(entries, state, tag)
       shown = intro_types_for(entries, tag)
       prefix = shown.size > 1
       shown.filter_map do |entry|
@@ -45,7 +59,7 @@ module RecordingStudioMcp
         prefix ? "Type: `#{entry['type']}`\n\n#{text}" : text
       end
     end
-    private_class_method :type_sections_for
+    private_class_method :prefixed_type_sections
 
     def intro_types_for(entries, tag)
       home = entries.select { |entry| entry["type"].to_s == tag.to_s }
@@ -74,13 +88,30 @@ module RecordingStudioMcp
     private_class_method :string_keyed
 
     def tags_for_type(type_name, state)
-      action_tags(
+      tags = action_tags(
         type_name,
         api: state[:page].api_key,
         group_tags: state[:group_tags],
         type_names: state[:type_names]
       )
+      return tags unless settings_tools_for_type?(type_name, state[:page].api_key)
+
+      tags + tags.map { |name| "#{name} #{SETTINGS_SUFFIX}" }
     end
     private_class_method :tags_for_type
+
+    def settings_tools_for_type?(type_name, api)
+      catalog = Catalog.new(api: api)
+      server = catalog.resolved_server
+      return false unless server
+
+      server.tools.each_value.any? do |tool|
+        registration = tool.registration
+        next false unless registration&.type.to_s == type_name.to_s
+
+        docs_tag_suffix(registration, api).to_s == SETTINGS_SUFFIX
+      end
+    end
+    private_class_method :settings_tools_for_type?
   end
 end

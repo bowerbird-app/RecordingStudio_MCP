@@ -4,6 +4,21 @@ module RecordingStudioMcp
   module ToolDocs
     module_function
 
+    def docs_tag_suffix(registration, api)
+      return if registration.nil? || registration.type.blank?
+
+      named_docs_tag_suffix(registration, api, registration.type.to_s)
+    end
+
+    def settings_tool_names(api)
+      server = Catalog.new(api: api).resolved_server
+      return [] unless server
+
+      server.tools.each_value.filter_map do |tool|
+        tool.name if docs_tag_suffix(tool.registration, api).to_s == SETTINGS_SUFFIX
+      end
+    end
+
     def named_docs_tag_suffix(registration, api, type_name)
       return named_action_tag_suffix(registration, api, type_name) if registration.target.action?
 
