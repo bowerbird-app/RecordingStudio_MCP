@@ -6,6 +6,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/oauth_dummy_helpers"
 require_relative "support/output_schema_check"
+require_relative "../../../test/support/mcp_tool_error_text"
 
 module ConnectionCleanup
   def teardown
@@ -83,6 +84,7 @@ module ActiveSupport
   class TestCase
     include DummyMcpRegistration
     include DummyMcpIsolation
+    include McpToolErrorText
     setup :capture_mcp_registry
     teardown :restore_mcp_registry
     prepend ConnectionCleanup

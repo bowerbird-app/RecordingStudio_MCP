@@ -404,7 +404,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("list", { "type" => "Workspace" })
 
               assert result[:isError]
-              assert_equal "Title can't be blank", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("Title can't be blank"), result.dig(:content, 0, :text)
             end
           end
         end
@@ -423,7 +423,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("list", { "type" => "Workspace" })
 
               assert result[:isError]
-              assert_equal "Not authorized", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("Not authorized"), result.dig(:content, 0, :text)
             end
           end
         end
@@ -500,7 +500,7 @@ class DispatcherTest < Minitest::Test
                 result = dispatch("create", { "type" => "Page", "title" => "Nope" })
 
                 assert result[:isError]
-                assert_equal "This plan includes 3 pages", result.dig(:content, 0, :text)
+                assert_equal mcp_tool_error_text("This plan includes 3 pages"), result.dig(:content, 0, :text)
                 assert_equal "plan_limit", result.dig(:structuredContent, "code")
               end
             end
@@ -521,7 +521,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("create", { "type" => "Page", "title" => "Nope" })
 
               assert result[:isError]
-              assert_equal "This action is not allowed", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("This action is not allowed"), result.dig(:content, 0, :text)
             end
           end
         end
@@ -540,7 +540,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("create", { "type" => "Folder", "parent_id" => "page-1" })
 
               assert result[:isError]
-              assert_equal "Folder cannot be recorded under Page", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("Folder cannot be recorded under Page"), result.dig(:content, 0, :text)
               refute result.key?(:structuredContent)
             end
           end
@@ -604,7 +604,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("list", { "type" => "Workspace" })
 
               assert result[:isError]
-              assert_equal "Internal error", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("Internal error"), result.dig(:content, 0, :text)
               refute_includes result.dig(:content, 0, :text), "boom"
             end
           end
@@ -624,7 +624,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("list", { "type" => "Workspace" })
 
               assert result[:isError]
-              assert_equal "forbidden", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("forbidden"), result.dig(:content, 0, :text)
             end
           end
         end
@@ -800,6 +800,51 @@ class DispatcherTest < Minitest::Test
     end
   end
 
+  def test_handler_error_reply_ends_with_the_support_ticket_prompt
+    @grant.accessible_recordings = FakeRelation.new(FakeRecording.new("missing", "Page"))
+    handler = ->(_context) { { json: { error: { message: "Support page missing" } }, status: :not_found } }
+
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      RecordingStudioApi.stub(:recordable_registration_for, FakeRegistration.new(true)) do
+        RecordingStudioApi.stub(:resource_handler, ->(*) { handler }) do
+          RecordingStudioApi.stub(:resource_name_for, "support_pages") do
+            RecordingStudioApi.stub(:default_api_version, "v1") do
+              result = dispatch("show", { type: "Page", id: "missing" })
+              text = result.dig(:content, 0, :text)
+
+              assert result[:isError]
+              assert_equal mcp_tool_error_text("Support page missing"), text
+              assert_equal 1, text.scan("Send a support ticket about this problem?").length
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_handler_error_that_already_ends_with_the_support_ticket_prompt_is_not_repeated
+    @grant.accessible_recordings = FakeRelation.new(FakeRecording.new("missing", "Page"))
+    already = mcp_tool_error_text("Support page missing")
+    handler = ->(_context) { { json: { error: { message: already } }, status: :not_found } }
+
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      RecordingStudioApi.stub(:recordable_registration_for, FakeRegistration.new(true)) do
+        RecordingStudioApi.stub(:resource_handler, ->(*) { handler }) do
+          RecordingStudioApi.stub(:resource_name_for, "support_pages") do
+            RecordingStudioApi.stub(:default_api_version, "v1") do
+              result = dispatch("show", { type: "Page", id: "missing" })
+              text = result.dig(:content, 0, :text)
+
+              assert result[:isError]
+              assert_equal already, text
+              assert_equal 1, text.scan("Send a support ticket about this problem?").length
+            end
+          end
+        end
+      end
+    end
+  end
+
   def test_handler_non_success_status_is_tool_error
     @grant.accessible_recordings = FakeRelation.new(FakeRecording.new("missing", "Page"))
     handler = ->(_context) { { json: { error: { message: "Support page missing" } }, status: :not_found } }
@@ -812,7 +857,7 @@ class DispatcherTest < Minitest::Test
               result = dispatch("show", { type: "Page", id: "missing" })
 
               assert result[:isError]
-              assert_equal "Support page missing", result.dig(:content, 0, :text)
+              assert_equal mcp_tool_error_text("Support page missing"), result.dig(:content, 0, :text)
             end
           end
         end
@@ -1271,7 +1316,7 @@ class DispatcherTest < Minitest::Test
     error = ActiveRecord::QueryCanceled.new("canceling statement due to statement timeout token-secret-payload")
     text, log = captured_tool_failure(error)
 
-    assert_equal "Internal error", text
+    assert_equal mcp_tool_error_text("Internal error"), text
     assert_includes log, "QueryCanceled"
     refute_includes log, "token-secret-payload"
   end
@@ -1293,7 +1338,7 @@ class DispatcherTest < Minitest::Test
 
     text = type_mismatch_text
 
-    assert_equal SCOPE_MISS, text
+    assert_equal mcp_tool_error_text(SCOPE_MISS), text
     refute_includes text, "HiddenNote"
   end
 
@@ -1435,6 +1480,8 @@ class DispatcherTest < Minitest::Test
       assert_equal "", seen
       assert_includes text, "parent_id is required for PressKit"
       refute_equal "parent_id is required", text
+      assert text.end_with?("Send a support ticket about this problem?")
+      assert_equal 1, text.scan("Send a support ticket about this problem?").length
     end
   end
 
@@ -1559,9 +1606,9 @@ class DispatcherTest < Minitest::Test
       refute deleted_result[:isError], deleted_result.dig(:content, 0, :text)
       assert_equal "rec-1", deleted
       assert missing_show[:isError]
-      assert_equal "id is required", missing_show.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("id is required"), missing_show.dig(:content, 0, :text)
       assert missing_delete[:isError]
-      assert_equal "id is required", missing_delete.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("id is required"), missing_delete.dig(:content, 0, :text)
     end
   end
 
@@ -1761,7 +1808,7 @@ class DispatcherTest < Minitest::Test
       result = dispatch_custom_show(handler, args, tool: tool)
 
       assert result[:isError], tool
-      assert_equal "id is required", result.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("id is required"), result.dig(:content, 0, :text)
       refute called, tool
     end
 
@@ -1964,7 +2011,7 @@ class DispatcherTest < Minitest::Test
 
         rejected_text = rejected.dig(:content, 0, :text)
         assert rejected[:isError]
-        assert_equal "Unknown fields bogus_field. Writable fields for Page: title", rejected_text
+        assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"), rejected_text
         refute_includes rejected_text, "do-not-log-this"
         refute_includes log.string, "do-not-log-this"
         assert generic[:isError]
@@ -2011,7 +2058,7 @@ class DispatcherTest < Minitest::Test
 
       rejected = dispatch(name, section_call("bogus_field" => "do-not-log-this"))
       assert rejected[:isError]
-      assert_equal "Unknown fields bogus_field. Writable fields for Page: title", rejected.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"), rejected.dig(:content, 0, :text)
       refute_includes rejected.dig(:content, 0, :text), "do-not-log-this"
       refute custom_called
       refute builtin_called
@@ -2075,14 +2122,14 @@ class DispatcherTest < Minitest::Test
 
   def assert_scope_miss(result)
     assert result[:isError]
-    assert_equal SCOPE_MISS, result.dig(:content, 0, :text)
+    assert_equal mcp_tool_error_text(SCOPE_MISS), result.dig(:content, 0, :text)
     refute_includes result.dig(:content, 0, :text), "does not match"
     refute_includes result.dig(:content, 0, :text), "authorized"
   end
 
   def assert_not_allowed(result, role)
     assert result[:isError]
-    assert_equal RecordingStudioApi::AuthorizationError.for_required_role(role), result.dig(:content, 0, :text)
+    assert_equal mcp_tool_error_text(RecordingStudioApi::AuthorizationError.for_required_role(role)), result.dig(:content, 0, :text)
     refute_includes result.dig(:content, 0, :text), "Unknown tool"
     refute_includes result.dig(:content, 0, :text), "not found"
   end
@@ -2138,7 +2185,7 @@ class DispatcherTest < Minitest::Test
   def assert_retryable_busy(error)
     text, log = captured_tool_failure(error)
 
-    assert_equal "Another change to this item is in progress. Try again.", text
+    assert_equal mcp_tool_error_text("Another change to this item is in progress. Try again."), text
     assert_includes log, error.class.name
     refute_includes log, "token-secret-payload"
   end

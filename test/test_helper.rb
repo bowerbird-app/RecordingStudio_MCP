@@ -5,6 +5,7 @@ $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require_relative "simplecov_helper"
 require_relative "recordable_metric_tool_helpers"
 require_relative "isolated_mcp_servers"
+require_relative "support/mcp_tool_error_text"
 require "minitest/autorun"
 require "rails"
 require "active_support/time"
@@ -112,6 +113,7 @@ module Minitest
   class Test
     include IsolatedApiConfiguration
     include IsolatedMcpConfiguration
+    include McpToolErrorText
     prepend ConnectionCleanup
   end
 end

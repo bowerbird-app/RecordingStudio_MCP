@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.6] - 2026-12-04
+
+### Changed
+- MCP tool errors (`isError: true`) end with `Send a support ticket about this problem?`. The sentence is appended once on the visible `content` text. A message that already ends with it is left as-is. `structuredContent` is unchanged unless it duplicated that text.
+
+### Upgrade notes
+- Bump to `0.54.6`. Previous version is `0.54.5`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.5] - 2026-12-04
 
 ### Changed
@@ -1545,7 +1553,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...HEAD
+[0.54.6]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...v0.54.6
 [0.54.5]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...v0.54.5
 [0.54.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...v0.54.4
 [0.54.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...v0.54.3

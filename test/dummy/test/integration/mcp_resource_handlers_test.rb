@@ -183,7 +183,7 @@ class McpResourceHandlersTest < ActionDispatch::IntegrationTest
   def assert_scope_miss(payload)
     result = payload.fetch("result")
     assert_equal true, result["isError"]
-    assert_equal "Resource was not found in this API scope", result.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text("Resource was not found in this API scope"), result.dig("content", 0, "text")
     refute_includes result.dig("content", 0, "text"), "does not match"
     refute_includes result.dig("content", 0, "text"), "authorized"
   end

@@ -237,7 +237,7 @@ class RecordableMetricToolsTest < Minitest::Test
         )
 
         assert_equal true, result[:isError]
-        assert_equal "arguments must be an object", result.dig(:content, 0, :text)
+        assert_equal mcp_tool_error_text("arguments must be an object"), result.dig(:content, 0, :text)
       end
     end
   end

@@ -818,7 +818,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       message = body.dig("result", "content", 0, "text").to_s
 
       assert_equal true, body.dig("result", "isError"), message
-      assert_equal "Idempotency key already used with different parameters", message
+      assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
       assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
       refute body.dig("result", "structuredContent").key?("fingerprint")
       assert_equal before, page_count
@@ -855,7 +855,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
       message = body.dig("result", "content", 0, "text").to_s
 
       assert_equal true, body.dig("result", "isError"), message
-      assert_equal "Idempotency key already used with different parameters", message
+      assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
       assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
       assert_equal before, page_count
       assert_equal first.fetch("id"), successful_tool(token, "create", arguments).fetch("id")
@@ -938,7 +938,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
         message = body.dig("result", "content", 0, "text").to_s
 
         assert_equal true, body.dig("result", "isError"), message
-        assert_equal "Idempotency key already used with different parameters", message
+        assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
         assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
         refute body.dig("result", "structuredContent").key?("fingerprint")
         assert_equal before, page_count
