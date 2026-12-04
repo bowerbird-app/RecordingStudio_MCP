@@ -35,6 +35,15 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     RecordingStudioMcp::CallbackVerifier.reset_cache!
   end
 
+  test "engine does not subscribe after_service when Notifications is absent" do
+    refute defined?(RecordingStudioNotifications)
+    RecordingStudioMcp::InboxObserver.instance_variable_set(:@installed, nil)
+    RecordingStudioMcp::InboxObserver.install!
+
+    handlers = RecordingStudio.configuration.hooks.instance_variable_get(:@registry)[:after_service] || []
+    refute handlers.any? { |hook| hook[:handler] == RecordingStudioMcp::InboxObserver }
+  end
+
   test "chatgpt can subscribe to inbox.changed with no recording id" do
     token = issue_delegated_token
     headers = json_headers.merge(

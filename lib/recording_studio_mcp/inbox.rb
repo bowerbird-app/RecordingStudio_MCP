@@ -3,8 +3,8 @@
 module RecordingStudioMcp
   # Inbox watch is a connected-account event, not a recording resource.
   # Subscribe with `inbox://` on the listen stream, or `events/subscribe` to
-  # `inbox.changed` with no recording id. Notifications later calls
-  # `RecordingStudioMcp.notify_inbox_changed(actor:)`.
+  # `inbox.changed` with no recording id. When Notifications is installed,
+  # InboxObserver listens on Core `after_service` for newly stored inbox rows.
   module Inbox
     URI = "inbox://"
     VIEW_ROLE = :view

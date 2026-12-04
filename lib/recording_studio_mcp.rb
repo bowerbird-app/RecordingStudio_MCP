@@ -33,6 +33,7 @@ require "recording_studio_mcp/dispatch_access"
 RecordingStudioMcp::GrantPrimeSnapshot.install!
 require "recording_studio_mcp/notifier"
 require "recording_studio_mcp/change_observer"
+require "recording_studio_mcp/inbox_observer"
 require "recording_studio_mcp/listen_stream"
 require "recording_studio_mcp/documentation_configuration"
 require "recording_studio_mcp/registrations"
@@ -126,10 +127,6 @@ module RecordingStudioMcp
       Notifier.notify_named(parsed, recording: recording)
     end
 
-    # Notifications calls this when an in-app inbox row is created for `actor`.
-    # No-op when the inbox event is unregistered, when `actor` is blank, or when
-    # no client is listening / webhook-subscribed. Hosts without Notifications
-    # never need to call it.
     def notify_inbox_changed(actor:)
       return if actor.nil?
       return unless event_registered?(Events::INBOX_CHANGED)

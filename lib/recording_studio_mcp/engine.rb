@@ -62,6 +62,7 @@ module RecordingStudioMcp
     config.after_initialize do
       RecordingStudioMcp.configuration.validate!
       RecordingStudioMcp::Events.install_inbox!
+      RecordingStudioMcp::InboxObserver.install!
       RecordingStudioMcp::ChangeObserver.install!
       RecordingStudioMcp::PostgresBus.start!
       RecordingStudioMcp::AuthorizedBy.install!

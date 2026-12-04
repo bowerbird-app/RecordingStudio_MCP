@@ -40,8 +40,8 @@ end
 # RecordingStudioMetrics::Api.register!(api: :operations)
 
 # Optional. Register events that may notify subscribed MCP clients.
-# `inbox changed` is registered by this gem at boot. Notifications should call
-# RecordingStudioMcp.notify_inbox_changed(actor: the inbox recipient).
+# `inbox changed` is registered by this gem at boot. When Notifications is
+# installed, MCP listens on Core after_service for newly stored inbox rows.
 # RecordingStudioMcp.register_event("recording updated")
 # RecordingStudioMcp.register_event("recording updated") do |event|
 #   event.on :recording_updated
