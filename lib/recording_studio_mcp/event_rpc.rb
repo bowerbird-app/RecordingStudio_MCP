@@ -67,7 +67,7 @@ module RecordingStudioMcp
         principal_id: principal_id,
         access_recording_id: access_recording_id(access_grant),
         name: name,
-        arguments: normalized,
+        arguments: stored_arguments(registration, access_grant, normalized),
         url: url,
         secret: secret,
         expires_at: expires_at
@@ -148,7 +148,19 @@ module RecordingStudioMcp
     end
     private_class_method :table?
 
+    def stored_arguments(registration, access_grant, arguments)
+      return arguments unless registration.inbox?
+
+      actor = Inbox.actor_for(access_grant)
+      return arguments if actor.nil?
+
+      arguments.merge("actor_type" => actor.class.name, "actor_id" => actor.id.to_s)
+    end
+    private_class_method :stored_arguments
+
     def authorized?(access_grant, registration, arguments)
+      return Inbox.watchable?(access_grant) if registration.inbox?
+
       recording_id = arguments["recording_id"].to_s
       recording = Resources.find_accessible(access_grant, recording_id)
       return false if recording.nil?

@@ -67,6 +67,7 @@ module RecordingStudioMcp
     end
 
     def accessible?(access_grant, uri)
+      return Inbox.watchable?(access_grant) if Inbox.uri?(uri)
       return UiResources.accessible?(access_grant, uri) if ui_uri?(uri)
 
       recording_id = recording_id_from(uri)

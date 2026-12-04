@@ -11,9 +11,17 @@ module RecordingStudioMcp
         "Live updates",
         [
           "List and read accessible items as resources.",
-          "Subscribe to a resource URI to be told when that item changes, then read it again."
+          "Subscribe to a resource URI to be told when that item changes, then read it again.",
+          inbox_watch_line
         ]
       )
+    end
+
+    def inbox_watch_line
+      return unless Inbox.registered?
+
+      "To watch this account's inbox, subscribe to inbox:// or to inbox.changed with no recording id. " \
+        "You are told only that the inbox changed. Use the inbox tools to read the items."
     end
 
     def metrics_section(surface)
@@ -51,7 +59,7 @@ module RecordingStudioMcp
       )
     end
 
-    private_class_method :live_section, :metrics_section, :recordable_metric_lines, :catalog_metric_lines,
-                         :named_routes_section
+    private_class_method :live_section, :inbox_watch_line, :metrics_section, :recordable_metric_lines,
+                         :catalog_metric_lines, :named_routes_section
   end
 end

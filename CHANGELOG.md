@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.3] - 2026-12-04
+
+### Added
+- Connected clients can watch this account's inbox. Subscribe with `inbox://` on the listen stream, or `events/subscribe` to `inbox.changed` with no recording id. When Notifications is installed, MCP listens on Core `after_service` for Notify and FanOut. A newly stored inbox row (`inbox: true`) pushes `{changed: true}` to that recipient (`notification.recipient`, the same person as `access_grant.actor`). The push does not include title or body. Hosts without Notifications never subscribe. A client that is not listening and has no webhook subscription is not pushed.
+- The engine registers `inbox changed` at boot. `events/list` includes `inbox.changed` when `config.events_enabled` is true. Authorization uses the same `access_grant.actor` as inbox tools, through Accessible, not the webhook `owner_principal_id`.
+
+### Changed
+- `recording.updated` still requires `recording_id`. Resource subscribe and recording saves are unchanged.
+
+### Upgrade notes
+- Bump to `0.54.3`. Previous version is `0.54.2`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.2] - 2026-12-03
 
 ### Added
@@ -1517,7 +1529,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...HEAD
+[0.54.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...v0.54.3
 [0.54.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...v0.54.2
 [0.54.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.0...v0.54.1
 [0.54.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.53.1...v0.54.0

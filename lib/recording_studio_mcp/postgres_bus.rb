@@ -42,8 +42,8 @@ module RecordingStudioMcp
       !(rails_console? || rake_task? || rails_runner?)
     end
 
-    def publish(event_name:, recording_id:)
-      payload = JSON.generate({ "event" => event_name.to_s, "id" => recording_id.to_s })
+    def publish(event_name:, recording_id: nil, actor: nil)
+      payload = JSON.generate(notify_payload(event_name: event_name, recording_id: recording_id, actor: actor))
       quoted = ActiveRecord::Base.connection.quote(payload)
       ActiveRecord::Base.connection.execute("NOTIFY #{CHANNEL}, #{quoted}")
     end
@@ -94,10 +94,19 @@ module RecordingStudioMcp
     def handle_payload(payload)
       data = JSON.parse(payload.to_s)
       event_name = data["event"]
-      recording_id = data["id"]
-      return if event_name.blank? || recording_id.blank?
+      return if event_name.blank?
 
-      Notifier.deliver_local(event_name: event_name, recording_id: recording_id)
+      if Inbox.event?(event_name)
+        actor = load_actor(data["actor_type"], data["actor_id"])
+        return if actor.nil?
+
+        Notifier.deliver_local(event_name: event_name, actor: actor)
+      else
+        recording_id = data["id"]
+        return if recording_id.blank?
+
+        Notifier.deliver_local(event_name: event_name, recording_id: recording_id)
+      end
     rescue StandardError
       nil
     end
@@ -106,6 +115,27 @@ module RecordingStudioMcp
       @mutex ||= Mutex.new
     end
     private_class_method :mutex
+
+    def notify_payload(event_name:, recording_id:, actor:)
+      data = { "event" => event_name.to_s }
+      data["id"] = recording_id.to_s if recording_id.present?
+      if actor.respond_to?(:id) && actor.id.present?
+        data["actor_type"] = actor.class.name
+        data["actor_id"] = actor.id.to_s
+      end
+      data
+    end
+    private_class_method :notify_payload
+
+    def load_actor(type_name, id)
+      return if type_name.blank? || id.blank?
+      return unless defined?(type_name.constantize)
+
+      type_name.constantize.find_by(id: id)
+    rescue NameError, ArgumentError
+      nil
+    end
+    private_class_method :load_actor
 
     def env_start_override
       flag = ENV.fetch(START_ENV, nil)&.strip&.downcase

@@ -7,6 +7,7 @@ require "recording_studio_logs"
 require "recording_studio_mcp/version"
 require "recording_studio_mcp/skills"
 require "recording_studio_mcp/events"
+require "recording_studio_mcp/inbox"
 require "recording_studio_mcp/canonical_json"
 require "recording_studio_mcp/json_object_schema"
 require "recording_studio_mcp/webhook_secret"
@@ -32,6 +33,7 @@ require "recording_studio_mcp/dispatch_access"
 RecordingStudioMcp::GrantPrimeSnapshot.install!
 require "recording_studio_mcp/notifier"
 require "recording_studio_mcp/change_observer"
+require "recording_studio_mcp/inbox_observer"
 require "recording_studio_mcp/listen_stream"
 require "recording_studio_mcp/documentation_configuration"
 require "recording_studio_mcp/registrations"
@@ -123,6 +125,13 @@ module RecordingStudioMcp
       raise ArgumentError, "unregistered event: #{name}" if parsed.nil? || !event_registered?(parsed)
 
       Notifier.notify_named(parsed, recording: recording)
+    end
+
+    def notify_inbox_changed(actor:)
+      return if actor.nil?
+      return unless event_registered?(Events::INBOX_CHANGED)
+
+      Notifier.notify_inbox(actor)
     end
 
     def event_registered?(name)

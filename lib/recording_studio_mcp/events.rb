@@ -4,6 +4,8 @@ module RecordingStudioMcp
   module Events
     RECORDING_UPDATED = "recording updated"
     RECORDING_UPDATED_TRIGGER = :recording_updated
+    INBOX_CHANGED = "inbox changed"
+    INBOX_CHANGED_WEBHOOK_NAME = "inbox.changed"
     PATTERN = /\A[a-z0-9]+(?: [a-z0-9]+)*\z/
     LENGTH = (1..64)
 
@@ -82,6 +84,28 @@ module RecordingStudioMcp
       private_class_method :deep_freeze
     end
 
+    INBOX_CHANGED_WEBHOOK = Webhook.build(
+      name: INBOX_CHANGED_WEBHOOK_NAME,
+      description: "This connected account's inbox has a new item. Use the inbox tools to read it. " \
+                   "This notice does not include the item's title or body.",
+      arguments: {
+        "type" => "object",
+        "properties" => {},
+        "additionalProperties" => false
+      },
+      payload: {
+        "type" => "object",
+        "properties" => {
+          "changed" => {
+            "type" => "boolean",
+            "description" => "True when this account's inbox has a new item."
+          }
+        },
+        "required" => ["changed"],
+        "additionalProperties" => false
+      }
+    )
+
     RECORDING_UPDATED_WEBHOOK = Webhook.build(
       name: "recording.updated",
       description: "An item the connected account can read was saved.",
@@ -110,6 +134,10 @@ module RecordingStudioMcp
     Registration = Data.define(:name, :trigger, :types, :filter, :webhook) do
       def built_in_save?
         trigger == RECORDING_UPDATED_TRIGGER
+      end
+
+      def inbox?
+        name == INBOX_CHANGED
       end
 
       def matches_recording?(recording)
@@ -194,8 +222,17 @@ module RecordingStudioMcp
       )
     end
 
+    def install_inbox!
+      return if RecordingStudioMcp.event_registered?(INBOX_CHANGED)
+
+      RecordingStudioMcp.register_event(INBOX_CHANGED)
+    end
+
     def default_webhook(parsed)
-      parsed == RECORDING_UPDATED ? RECORDING_UPDATED_WEBHOOK : nil
+      case parsed
+      when RECORDING_UPDATED then RECORDING_UPDATED_WEBHOOK
+      when INBOX_CHANGED then INBOX_CHANGED_WEBHOOK
+      end
     end
     private_class_method :default_webhook
 

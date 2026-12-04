@@ -50,6 +50,25 @@ class WebhookDispatchTest < Minitest::Test
     end
   end
 
+  def test_inbox_body_says_changed_without_recording_or_copy
+    subscription = FakeSubscription.new(id: "sub_inbox")
+    subscription.define_singleton_method(:event_name) { "inbox.changed" }
+
+    payload = JSON.parse(
+      RecordingStudioMcp::WebhookDispatch.body_for(
+        subscription: subscription,
+        event_id: "evt_inbox"
+      )
+    )
+
+    assert_equal "inbox.changed", payload["name"]
+    assert_equal({ "changed" => true }, payload["data"])
+    refute payload["data"].key?("recording_id")
+    refute payload["data"].key?("uri")
+    refute payload["data"].key?("title")
+    refute payload["data"].key?("body")
+  end
+
   def test_body_is_built_from_ids_after_access_is_allowed
     subscription = FakeSubscription.new(id: "sub_1")
     subscription.define_singleton_method(:event_name) { "recording.updated" }

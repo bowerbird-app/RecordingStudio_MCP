@@ -42,15 +42,15 @@ class FanoutTest < Minitest::Test
       published = []
       RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
         RecordingStudioMcp::PostgresBus.stub(:listening?, true) do
-          RecordingStudioMcp::PostgresBus.stub(:publish, lambda { |event_name:, recording_id:|
-            published << [event_name, recording_id]
+          RecordingStudioMcp::PostgresBus.stub(:publish, lambda { |event_name:, recording_id: nil, actor: nil|
+            published << [event_name, recording_id, actor]
           }) do
             RecordingStudioMcp::Fanout.publish(event_name: "recording updated", recording_id: 11)
           end
         end
       end
 
-      assert_equal [["recording updated", 11]], published
+      assert_equal [["recording updated", 11, nil]], published
     end
   end
 
