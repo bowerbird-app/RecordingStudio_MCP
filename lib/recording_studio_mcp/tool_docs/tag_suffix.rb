@@ -10,12 +10,15 @@ module RecordingStudioMcp
       named_docs_tag_suffix(registration, api, registration.type.to_s)
     end
 
+    TYPE_PAGE_OMITTED_SUFFIXES = [SETTINGS_SUFFIX, FOLLOWS_SUFFIX].freeze
+
     def settings_tool_names(api)
       server = Catalog.new(api: api).resolved_server
       return [] unless server
 
       server.tools.each_value.filter_map do |tool|
-        tool.name if docs_tag_suffix(tool.registration, api).to_s == SETTINGS_SUFFIX
+        suffix = docs_tag_suffix(tool.registration, api).to_s
+        tool.name if TYPE_PAGE_OMITTED_SUFFIXES.include?(suffix)
       end
     end
 

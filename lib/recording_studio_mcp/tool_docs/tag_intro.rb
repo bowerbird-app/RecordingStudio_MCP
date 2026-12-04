@@ -5,6 +5,7 @@ module RecordingStudioMcp
     module_function
 
     SETTINGS_SUFFIX = "Settings"
+    FOLLOWS_SUFFIX = "Follows"
     SETTINGS_GROUP_COPY = {
       "Press Center Settings" => "Publishing and embed settings for a press center.",
       "Press Kit Settings" => "Publishing, visibility, download, and embargo settings for a press kit."

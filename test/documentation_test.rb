@@ -1609,6 +1609,65 @@ class DocumentationTest < Minitest::Test
     end
   end
 
+  def test_follows_tools_leave_the_type_page_and_stay_in_the_sidebar
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      register_tree_type(
+        "PressCenter",
+        operations: %i[index show],
+        capability_actions: %i[follow unfollow list_followers],
+        openapi: { tags: ["Press Center"], description: "A press center." }
+      )
+      {
+        follow: "Follow",
+        unfollow: "Unfollow",
+        list_followers: "List followers"
+      }.each do |name, summary|
+        RecordingStudioApi.register_capability_action(
+          name,
+          capability: :accessible,
+          handler: ->(_context) { { json: { ok: true } } },
+          openapi: { summary: summary, tag_suffix: "Follows" }
+        )
+      end
+
+      follows_tools = {
+        "follow_press_center" => :follow,
+        "unfollow_press_center" => :unfollow,
+        "list_press_center_followers" => :list_followers
+      }
+      follows_tools.each do |name, action|
+        RecordingStudioMcp.register_tool(
+          name: name,
+          type: "PressCenter",
+          action: action,
+          title: name,
+          description: name,
+          input: {},
+          output: "ok"
+        )
+      end
+      ensure_tree_server(:public, extra_tools: follows_tools.keys)
+      carry_sidebar_tag!("Press Center")
+
+      spec = openapi_with_labels!("PressCenter" => "Press Center")
+      tools = spec.dig("x-mcp", "tools").index_by { |tool| tool["name"] }
+      press_center = spec.fetch("tags").find { |tag| tag["name"] == "Press Center" }.fetch("description")
+      follows = spec.fetch("tags").find { |tag| tag["name"] == "Press Center Follows" }
+      tag_names = spec.fetch("tags").map { |tag| tag["name"] }
+
+      assert_docs_tools_match_live spec
+      follows_tools.each_key do |name|
+        refute_includes press_center, "Tool: #{name}"
+        assert_equal ["Press Center Follows"], tools.fetch(name)["tags"]
+      end
+      assert_includes press_center, "Tool: list with type `PressCenter`"
+      assert_includes tag_names, "Press Center Follows"
+      assert follows
+      assert_nil follows["description"]
+    end
+  end
+
   def test_workspace_docs_intro_omits_identity_type_line
     with_isolated_api_configuration do
       RecordingStudioApi.configuration.api :public

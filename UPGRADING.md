@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.5
+
+Previous version is `0.54.4`. No MCP migration.
+
+Named tools with `tag_suffix: Follows` stay in the Press Center Follows sidebar group. The Press Center type page no longer lists those names as `Tool:` lines. Settings suffix omission is unchanged. Tool names and `tools/list` are unchanged.
+
 ## 0.54.4
 
 Previous version is `0.54.3`. No MCP migration.

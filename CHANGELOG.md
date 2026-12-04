@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.5] - 2026-12-04
+
+### Changed
+- Press Center type pages omit `Tool:` lines for named tools whose docs tag suffix is Follows (`follow_press_center`, `unfollow_press_center`, `list_press_center_followers`). Those tools stay in the sidebar under Press Center Follows. Settings omission is unchanged.
+
+### Upgrade notes
+- Bump to `0.54.5`. Previous version is `0.54.4`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.4] - 2026-12-04
 
 ### Changed
@@ -1537,7 +1545,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...HEAD
+[0.54.5]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...v0.54.5
 [0.54.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...v0.54.4
 [0.54.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.2...v0.54.3
 [0.54.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.1...v0.54.2
