@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.4
+
+Previous version is `0.54.3`. No MCP migration.
+
+Named tools with `tag_suffix: Settings` stay in the Press Center Settings and Press Kit Settings sidebar groups. The matching type page no longer lists those names as `Tool:` lines. The Settings group intro is the grouped-tag description for that suffix: publishing and embed settings for a press center, and publishing, visibility, download, and embargo settings for a press kit. Tool names and `tools/list` are unchanged.
+
 ## 0.54.3
 
 Previous version is `0.54.2`. No MCP migration.

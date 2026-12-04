@@ -7,12 +7,10 @@ module RecordingStudioMcp
         module_function
 
         def context_for(page)
-          {
-            api_key: page.api_key,
-            schemas: Tools.definitions(api: page.api_key).each_with_object({}) do |tool, schemas|
-              schemas[tool[:name]] = Internals.stringify(tool[:inputSchema] || {})
-            end
-          }
+          schemas = Tools.definitions(api: page.api_key).to_h do |tool|
+            [tool[:name], Internals.stringify(tool[:inputSchema] || {})]
+          end
+          { api_key: page.api_key, schemas: schemas, settings_tools: ToolDocs.settings_tool_names(page.api_key) }
         end
 
         def section_for(entry, shown, context)
@@ -27,8 +25,9 @@ module RecordingStudioMcp
         end
 
         def lines_for(entry, shown, context)
+          omitted = Array(context[:settings_tools])
           Array(entry["tools"]).filter_map do |name|
-            line_for_tool(name.to_s, shown, Internals.stringify(entry), context)
+            line_for_tool(name.to_s, shown, Internals.stringify(entry), context) unless omitted.include?(name.to_s)
           end
         end
 
