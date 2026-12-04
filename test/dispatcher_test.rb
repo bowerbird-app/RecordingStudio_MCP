@@ -2011,7 +2011,8 @@ class DispatcherTest < Minitest::Test
 
         rejected_text = rejected.dig(:content, 0, :text)
         assert rejected[:isError]
-        assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"), rejected_text
+        assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"),
+                     rejected_text
         refute_includes rejected_text, "do-not-log-this"
         refute_includes log.string, "do-not-log-this"
         assert generic[:isError]
@@ -2058,7 +2059,8 @@ class DispatcherTest < Minitest::Test
 
       rejected = dispatch(name, section_call("bogus_field" => "do-not-log-this"))
       assert rejected[:isError]
-      assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"), rejected.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("Unknown fields bogus_field. Writable fields for Page: title"),
+                   rejected.dig(:content, 0, :text)
       refute_includes rejected.dig(:content, 0, :text), "do-not-log-this"
       refute custom_called
       refute builtin_called
@@ -2129,7 +2131,8 @@ class DispatcherTest < Minitest::Test
 
   def assert_not_allowed(result, role)
     assert result[:isError]
-    assert_equal mcp_tool_error_text(RecordingStudioApi::AuthorizationError.for_required_role(role)), result.dig(:content, 0, :text)
+    assert_equal mcp_tool_error_text(RecordingStudioApi::AuthorizationError.for_required_role(role)),
+                 result.dig(:content, 0, :text)
     refute_includes result.dig(:content, 0, :text), "Unknown tool"
     refute_includes result.dig(:content, 0, :text), "not found"
   end

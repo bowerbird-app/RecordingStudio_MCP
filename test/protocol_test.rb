@@ -913,7 +913,8 @@ class ProtocolTest < Minitest::Test
 
     assert_nil result.body[:error]
     assert_equal true, result.body.dig(:result, :isError)
-    assert_equal mcp_tool_error_text("Page cannot be recorded under Folder"), result.body.dig(:result, :content, 0, :text)
+    assert_equal mcp_tool_error_text("Page cannot be recorded under Folder"),
+                 result.body.dig(:result, :content, 0, :text)
   end
 
   def test_tools_list_is_the_same_for_view_edit_and_admin
