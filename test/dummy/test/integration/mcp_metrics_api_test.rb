@@ -262,7 +262,7 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
 
     unknown = call_tool("mcp_calls-rate_limited", nope: "1")
     assert_equal true, unknown.fetch("isError")
-    assert_equal "Unknown argument nope", unknown.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text("Unknown argument nope"), unknown.dig("content", 0, "text")
 
     failed_by_tool = call_tool("mcp_calls-failed_by_tool")
     assert_equal false, failed_by_tool.fetch("isError"), failed_by_tool.dig("content", 0, "text")

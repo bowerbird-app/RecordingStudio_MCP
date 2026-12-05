@@ -115,8 +115,9 @@ class NamedPressKitProtocolTest < Minitest::Test
       missing = call_tool("create", type: "PressKit", title: "Kit")
 
       assert missing[:isError]
-      assert_includes missing.dig(:content, 0, :text),
-                      "parent_id is required for PressKit"
+      text = missing.dig(:content, 0, :text)
+      assert_includes text, "parent_id is required for PressKit"
+      assert text.end_with?("Send a support ticket about this problem?")
     end
   end
 
@@ -128,6 +129,7 @@ class NamedPressKitProtocolTest < Minitest::Test
       assert missing[:isError]
       assert_includes text, "parent_id is required for PressKit"
       refute_equal "parent_id is required", text
+      assert text.end_with?("Send a support ticket about this problem?")
     end
   end
 
@@ -174,11 +176,11 @@ class NamedPressKitProtocolTest < Minitest::Test
       wrong = call_tool(show, id: "sec-1")
       outside = call_tool(show, id: "hid-1")
 
-      assert_equal "Resource was not found in this API scope", missing.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("Resource was not found in this API scope"), missing.dig(:content, 0, :text)
       assert wrong[:isError]
       assert_includes wrong.dig(:content, 0, :text), "This id is a KitSection. Use kit_section_show."
       refute_equal "Resource was not found in this API scope", wrong.dig(:content, 0, :text)
-      assert_equal "Resource was not found in this API scope", outside.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("Resource was not found in this API scope"), outside.dig(:content, 0, :text)
       refute_includes outside.dig(:content, 0, :text), "HiddenNote"
       refute_includes outside.dig(:content, 0, :text), "kit_section_show"
     end

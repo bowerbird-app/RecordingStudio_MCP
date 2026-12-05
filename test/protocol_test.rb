@@ -913,7 +913,8 @@ class ProtocolTest < Minitest::Test
 
     assert_nil result.body[:error]
     assert_equal true, result.body.dig(:result, :isError)
-    assert_equal "Page cannot be recorded under Folder", result.body.dig(:result, :content, 0, :text)
+    assert_equal mcp_tool_error_text("Page cannot be recorded under Folder"),
+                 result.body.dig(:result, :content, 0, :text)
   end
 
   def test_tools_list_is_the_same_for_view_edit_and_admin
@@ -960,7 +961,7 @@ class ProtocolTest < Minitest::Test
       result = call_tool(grant, "update")
 
       assert_equal true, result.body.dig(:result, :isError)
-      assert_equal message, result.body.dig(:result, :content, 0, :text)
+      assert_equal mcp_tool_error_text(message), result.body.dig(:result, :content, 0, :text)
       refute_includes result.body.dig(:result, :content, 0, :text), "Unknown tool"
       refute_includes result.body.dig(:result, :content, 0, :text), "not found"
     end

@@ -222,6 +222,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
     assert_includes text, "Allowed parent types:"
     assert_includes text, "Workspace"
     assert_includes text, @root_recording.id
+    assert text.end_with?("Send a support ticket about this problem?")
   end
 
   test "a missing record in a tool handler is the scope miss" do
@@ -231,7 +232,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
 
     assert_nil body["error"]
     assert_equal true, body.dig("result", "isError")
-    assert_equal SCOPE_MISS, text
+    assert_equal mcp_tool_error_text(SCOPE_MISS), text
     refute_includes body.to_json, "secret-row"
   end
 
@@ -247,7 +248,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
 
     assert_nil body["error"]
     assert_equal true, body.dig("result", "isError")
-    assert_equal "Internal error", body.dig("result", "content", 0, "text")
+    assert_equal mcp_tool_error_text("Internal error"), body.dig("result", "content", 0, "text")
     refute_includes body.to_json, "secret-token"
     assert_includes logged, "RuntimeError"
     refute_includes logged, "secret-token"
@@ -265,7 +266,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
     assert_equal "page-desk", visible.dig("result", "structuredContent", "name")
     assert_equal resource.dig("result", "contents", 0, "text"), visible.dig("result", "structuredContent", "text")
     assert_includes visible.dig("result", "structuredContent", "text"), "Use list with type Page"
-    assert_equal "Skill was not found", missing.dig("result", "content", 0, "text")
+    assert_equal mcp_tool_error_text("Skill was not found"), missing.dig("result", "content", 0, "text")
     assert_equal true, missing.dig("result", "isError")
   end
 
@@ -488,7 +489,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
     assert_response :success, response.body
     result = JSON.parse(response.body).fetch("result")
     assert_equal true, result["isError"], response.body
-    assert_equal message, result.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text(message), result.dig("content", 0, "text")
     refute @called
   end
 
@@ -501,7 +502,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
     assert_response :success
     result = JSON.parse(response.body).fetch("result")
     assert_equal true, result["isError"], response.body
-    assert_equal SCOPE_MISS, result.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text(SCOPE_MISS), result.dig("content", 0, "text")
     refute_includes result.dig("content", 0, "text"), "does not match"
     refute_includes result.dig("content", 0, "text"), "authorized"
     refute @called
