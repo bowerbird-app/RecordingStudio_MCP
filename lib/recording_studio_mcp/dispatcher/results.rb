@@ -117,10 +117,8 @@ module RecordingStudioMcp
 
     def error_result(message, details: nil, code: nil)
       message, details = FileParams.redact([message.to_s, details], @call_arguments)
-      result = {
-        content: [{ type: "text", text: message }],
-        isError: true
-      }
+      message = ErrorText.with_support_ticket(message)
+      result = { content: [{ type: "text", text: message }], isError: true }
       structured = {}
       structured["code"] = code.to_s if code.present?
       structured["details"] = stringify_payload(details) if details.present?

@@ -50,9 +50,11 @@ class CatalogMetricToolsTest < Minitest::Test
       )
 
       assert_equal true, unknown[:isError]
-      assert_equal "Unknown argument nope", unknown.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("Unknown argument nope"),
+                   unknown.dig(:content, 0, :text)
       assert_equal true, window[:isError]
-      assert_equal "start and from must match when both are provided", window.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("start and from must match when both are provided"),
+                   window.dig(:content, 0, :text)
     end
   end
 
@@ -83,7 +85,8 @@ class CatalogMetricToolsTest < Minitest::Test
 
         assert_nil result.body[:error]
         assert_equal true, result.body.dig(:result, :isError)
-        assert_equal "Not authorized to run this metric", result.body.dig(:result, :content, 0, :text)
+        assert_equal mcp_tool_error_text("Not authorized to run this metric"),
+                     result.body.dig(:result, :content, 0, :text)
       end
     end
   end
@@ -97,7 +100,7 @@ class CatalogMetricToolsTest < Minitest::Test
       )
 
       assert_equal true, result[:isError]
-      assert_equal "filters must be an object", result.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text("filters must be an object"), result.dig(:content, 0, :text)
     end
   end
 

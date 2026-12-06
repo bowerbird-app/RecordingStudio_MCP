@@ -149,11 +149,11 @@ class AgentHintsTest < Minitest::Test
 
       assert_nil missing.body[:error]
       assert_equal true, missing.body.dig(:result, :isError)
-      assert_equal SCOPE_MISS, missing.body.dig(:result, :content, 0, :text)
+      assert_equal mcp_tool_error_text(SCOPE_MISS), missing.body.dig(:result, :content, 0, :text)
       refute_includes missing.body.to_json, "secret-row"
       assert_nil unexpected.body[:error]
       assert_equal true, unexpected.body.dig(:result, :isError)
-      assert_equal "Internal error", unexpected.body.dig(:result, :content, 0, :text)
+      assert_equal mcp_tool_error_text("Internal error"), unexpected.body.dig(:result, :content, 0, :text)
       refute_includes unexpected.body.to_json, "secret-token"
       assert_includes log.string, "RuntimeError"
       refute_includes log.string, "secret-token"
@@ -302,9 +302,9 @@ class AgentHintsTest < Minitest::Test
           visible.body.dig(:result, :structuredContent, "text")
         )
         assert_includes visible.body.dig(:result, :structuredContent, "text"), "Use the house style."
-        assert_equal "Skill was not found", hidden.body.dig(:result, :content, 0, :text)
+        assert_equal mcp_tool_error_text("Skill was not found"), hidden.body.dig(:result, :content, 0, :text)
         assert_equal hidden.body.dig(:result, :content, 0, :text), unknown.body.dig(:result, :content, 0, :text)
-        assert_equal "name is required", blank.body.dig(:result, :content, 0, :text)
+        assert_equal mcp_tool_error_text("name is required"), blank.body.dig(:result, :content, 0, :text)
         assert_includes listed_tool(grant, "describe").fetch(:description), "skills via read_skill"
       end
     end

@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.6
+
+Previous version is `0.54.5`. No MCP migration.
+
+Every MCP tool error reply (`isError: true`) ends with `Send a support ticket about this problem?`. The sentence is added once on `content[].text`. A message that already ends with it is not given it twice. Authorization refusals such as "This action needs a grant with the edit role or higher." are unchanged; the sentence may follow them. `structuredContent` is unchanged unless it duplicated that text.
+
 ## 0.54.5
 
 Previous version is `0.54.4`. No MCP migration.

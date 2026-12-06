@@ -112,15 +112,15 @@ class McpRecordableMetricsTest < ActionDispatch::IntegrationTest
 
     unknown = call_tool(token, "folders-total", filter: { missing: "Ada" })
     assert_equal true, unknown.fetch("isError")
-    assert_equal "Unknown filters: missing", unknown.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text("Unknown filters: missing"), unknown.dig("content", 0, "text")
 
     listed = call_tool(token, "folders-total", filter: { name: [ "Ada" ] })
     assert_equal true, listed.fetch("isError")
-    assert_equal "filter[name] must be a single value", listed.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text("filter[name] must be a single value"), listed.dig("content", 0, "text")
 
     window = call_tool(token, "folders-total", interval: "day")
     assert_equal true, window.fetch("isError")
-    assert_equal "Unknown argument interval", window.dig("content", 0, "text")
+    assert_equal mcp_tool_error_text("Unknown argument interval"), window.dig("content", 0, "text")
   end
 
   test "a guest does not see recordable metric tools" do
