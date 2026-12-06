@@ -34,7 +34,12 @@ module RecordingStudioMcp
       end
 
       def overlay_text(definition, tool)
-        SchemaFromContract.overlay_tool(definition, title: tool.title, description: tool.description)
+        SchemaFromContract.overlay_tool(
+          definition,
+          name: tool.name,
+          title: tool.title,
+          description: tool.description
+        )
       end
 
       def endpoint_entry(endpoint)

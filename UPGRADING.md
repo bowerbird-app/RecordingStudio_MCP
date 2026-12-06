@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.7
+
+Previous version is `0.54.6`. No MCP migration.
+
+An endpoint-target `register_tool` advertises `name` on `tools/list` and OpenAPI `x-mcp.tools`. Call that name. `include_tools` already used it. The named API endpoint id (`endpoint:`) is unchanged. A tool whose `name` matches the endpoint id is unchanged.
+
 ## 0.54.6
 
 Previous version is `0.54.5`. No MCP migration.

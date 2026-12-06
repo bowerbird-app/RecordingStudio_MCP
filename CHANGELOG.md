@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.7] - 2026-12-06
+
+### Fixed
+- An endpoint-target `register_tool` advertises `name` in `tools/list` and OpenAPI `x-mcp.tools`. Hosts that `include_tools` that name can call it. Dispatch still looks up the named API endpoint by `endpoint:`. A tool whose `name` matches the endpoint id is unchanged.
+
+### Upgrade notes
+- Bump to `0.54.7`. Previous version is `0.54.6`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.6] - 2026-12-04
 
 ### Changed
@@ -1553,7 +1561,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...HEAD
+[0.54.7]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...v0.54.7
 [0.54.6]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...v0.54.6
 [0.54.5]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...v0.54.5
 [0.54.4]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.3...v0.54.4

@@ -233,6 +233,34 @@ class ProtocolTest < Minitest::Test
     end
   end
 
+  def test_tools_list_uses_register_tool_name_for_an_endpoint_target
+    with_isolated_api_configuration do
+      RecordingStudioApi.register_endpoint(
+        :show_current_identity,
+        http_verb: :get,
+        path: "current-identity",
+        handler: ->(_context) { { workspace: "studio" } }
+      )
+      RecordingStudioMcp.register_tool(
+        name: "show_current_workspace",
+        endpoint: :show_current_identity,
+        title: "Show current workspace",
+        description: "Show the workspace this connection is on.",
+        input: {},
+        output: "the workspace"
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :show_current_workspace }
+      result = RecordingStudioMcp::Protocol.handle(
+        { "jsonrpc" => "2.0", "id" => 2, "method" => "tools/list" },
+        access_grant: @grant
+      )
+
+      names = result.body.dig(:result, :tools).map { |tool| tool[:name] }
+      assert_includes names, "show_current_workspace"
+      refute_includes names, "show_current_identity"
+    end
+  end
+
   def test_templates_list_rejects_a_cursor
     result = RecordingStudioMcp::Protocol.handle(
       { "jsonrpc" => "2.0", "id" => 31, "method" => "resources/templates/list", "params" => { "cursor" => "x" } },

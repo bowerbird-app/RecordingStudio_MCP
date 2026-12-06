@@ -75,8 +75,9 @@ module RecordingStudioMcp
       properties
     end
 
-    def overlay_tool(definition, title:, description:)
+    def overlay_tool(definition, title:, description:, name: nil)
       overlaid = definition.dup
+      overlaid[:name] = name if name.present?
       overlaid[:title] = title if title.present?
       overlaid[:description] = description if description.present?
       overlaid
