@@ -1397,6 +1397,36 @@ class DispatcherTest < Minitest::Test
     end
   end
 
+  def test_renamed_endpoint_tool_dispatches_by_register_tool_name
+    with_isolated_api_configuration do
+      RecordingStudioApi.register_endpoint(
+        :show_current_identity,
+        http_verb: :get,
+        path: "current-identity",
+        handler: ->(_context) { { workspace: "studio" } }
+      )
+      RecordingStudioMcp.register_tool(
+        name: "show_current_workspace",
+        endpoint: :show_current_identity,
+        title: "Show current workspace",
+        description: "Show the workspace this connection is on.",
+        input: {},
+        output: "the workspace"
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :show_current_workspace }
+
+      result = dispatch("show_current_workspace", {})
+      unknown = dispatch("show_current_identity", {})
+
+      refute result[:isError]
+      assert_equal "studio", result.dig(:structuredContent, "workspace")
+      assert unknown[:isError]
+      assert_includes unknown.dig(:content, 0, :text), "Unknown tool show_current_identity"
+      surface = RecordingStudioMcp::ToolSurface.for(api: :public)
+      assert_equal "show_current_identity", surface.endpoint_for("show_current_workspace").name.to_s
+    end
+  end
+
   def test_endpoint_input_contract_failure_is_tool_error
     with_isolated_api_configuration do
       register_mcp_endpoint_tool(

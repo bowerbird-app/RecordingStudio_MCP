@@ -135,6 +135,35 @@ class DocumentationTest < Minitest::Test
     end
   end
 
+  def test_openapi_x_mcp_tools_use_register_tool_name_for_an_endpoint_target
+    with_isolated_api_configuration do
+      RecordingStudioApi.configuration.api :public
+      RecordingStudioApi.register_endpoint(
+        :show_current_identity,
+        http_verb: :get,
+        path: "current-identity",
+        openapi: { summary: "Show identity" },
+        handler: ->(_context) { { workspace: "studio" } }
+      )
+      RecordingStudioMcp.register_tool(
+        name: "show_current_workspace",
+        endpoint: :show_current_identity,
+        title: "Show current workspace",
+        description: "Show the workspace this connection is on.",
+        input: {},
+        output: "the workspace"
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :show_current_workspace }
+
+      spec = RecordingStudioMcp::Documentation.openapi(api: :public)
+      names = spec.dig("x-mcp", "tools").map { |tool| tool["name"] }
+
+      assert_includes names, "show_current_workspace"
+      refute_includes names, "show_current_identity"
+      assert_docs_tools_match_live spec
+    end
+  end
+
   def test_openapi_groups_tools_and_lists_type_actions_and_output_schemas
     with_isolated_api_configuration do
       RecordingStudioApi.configuration.api :public
