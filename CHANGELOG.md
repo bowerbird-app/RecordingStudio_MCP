@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.11] - 2026-12-07
+
+### Fixed
+- Endpoint-backed MCP types (`register_tool` with `endpoint:` plus `register_type`) no longer need a recordable API registration. Hosts that ship those types, including Notifications 0.26.0 (`Notification`, `NotificationPreference`), failed boot with `MCP type Notification is not on API public`. Recordable types still require `register_recordable_type_api` on that named API, with the same error.
+
+### Upgrade notes
+- Bump to `0.54.11`. Previous version is `0.54.10`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.10] - 2026-12-07
 
 ### Changed
@@ -1593,7 +1601,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...HEAD
+[0.54.11]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...v0.54.11
 [0.54.10]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...v0.54.10
 [0.54.9]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...v0.54.9
 [0.54.8]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...v0.54.8

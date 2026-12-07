@@ -4,14 +4,16 @@ module RecordingStudioMcp
   class Catalogs
     module Types
       def included_types(server, api, tools)
-        type_names_for(server, tools).to_h { |type_name| [type_name, registered_type!(server, api, type_name)] }
+        type_names_for(server, tools).to_h do |type_name|
+          [type_name, registered_type!(server, api, type_name, tools)]
+        end
       end
 
-      def registered_type!(server, api, type_name)
+      def registered_type!(server, api, type_name, tools)
         definition = @configuration.type(type_name)
         raise RecordingStudioApi::ConfigurationError, unregistered_type(server, type_name) if definition.nil?
         raise RecordingStudioApi::ConfigurationError, missing_api_type(api, type_name) if api_type_missing?(
-          api, type_name
+          api, type_name, tools
         )
 
         definition
@@ -48,8 +50,19 @@ module RecordingStudioMcp
         "MCP type #{type_name} is not on API #{api}"
       end
 
-      def api_type_missing?(api, type_name)
-        RecordingStudioApi.recordable_registration_for(type_name, api: api).nil?
+      def api_type_missing?(api, type_name, tools)
+        return false if RecordingStudioApi.recordable_registration_for(type_name, api: api)
+
+        tools.each_value.none? { |tool| endpoint_type_on_api?(api, type_name, tool) }
+      end
+
+      def endpoint_type_on_api?(api, type_name, tool)
+        registration = tool.registration
+        return false unless registration
+        return false unless registration.type.to_s == type_name.to_s
+        return false unless registration.target.endpoint?
+
+        RecordingStudioApi.registered_endpoint(registration.target.value, api: api)
       end
     end
   end
