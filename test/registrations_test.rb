@@ -299,6 +299,55 @@ class RegistrationsTest < Minitest::Test
     end
   end
 
+  def test_endpoint_backed_type_without_recordable_registration_builds
+    with_isolated_api_configuration do
+      register_inbox_endpoint_type
+
+      RecordingStudioMcp.configuration.catalogs.build!
+      catalog = RecordingStudioMcp::Catalog.new(api: :public)
+
+      assert_includes catalog.type_names, "Notification"
+      assert catalog.resolved_server.tool?("list_notifications")
+      assert_nil RecordingStudioApi.recordable_registration_for("Notification", api: :public)
+    end
+  end
+
+  def test_unregistered_recordable_type_still_raises_missing_api_type
+    with_isolated_api_configuration do
+      register_ping_capability
+      RecordingStudioMcp.register_type(type: "Page", description: "A page.")
+      RecordingStudioMcp.register_tool(
+        name: "ping_page",
+        type: "Page",
+        action: :ping,
+        title: "Ping page",
+        description: "Ping a page.",
+        input: {},
+        output: "ok"
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :ping_page }
+
+      error = assert_raises(RecordingStudioApi::ConfigurationError) do
+        RecordingStudioMcp.configuration.catalogs.build!
+      end
+
+      assert_equal "MCP type Page is not on API public", error.message
+    end
+  end
+
+  def test_endpoint_backed_type_without_registered_endpoint_raises
+    with_isolated_api_configuration do
+      register_inbox_endpoint_type(register_api: false)
+
+      error = assert_raises(RecordingStudioApi::ConfigurationError) do
+        RecordingStudioMcp.configuration.catalogs.build!
+      end
+
+      assert_includes error.message, "MCP tool list_notifications names API endpoint notifications_inbox"
+      assert_includes error.message, "that is not on public"
+    end
+  end
+
   def test_unknown_tool_raises_configuration_error
     with_isolated_api_configuration do
       RecordingStudioMcp.register_server(:public, api: :public) { include_tools :missing }
@@ -596,5 +645,29 @@ class RegistrationsTest < Minitest::Test
       assert(lines.any? { |line| line.include?("server public") })
       assert(lines.any? { |line| line.include?("tool list sensitive=false") })
     end
+  end
+
+  private
+
+  def register_inbox_endpoint_type(register_api: true)
+    if register_api
+      RecordingStudioApi.register_endpoint(
+        :notifications_inbox,
+        http_verb: :get,
+        path: "notifications",
+        handler: ->(_context) { { json: { records: [] } } }
+      )
+    end
+    RecordingStudioMcp.register_type(type: "Notification", description: "Inbox rows.")
+    RecordingStudioMcp.register_tool(
+      name: "list_notifications",
+      type: "Notification",
+      endpoint: :notifications_inbox,
+      title: "List notifications",
+      description: "List this account's inbox.",
+      input: {},
+      output: "inbox rows"
+    )
+    RecordingStudioMcp.register_server(:public, api: :public) { include_tools :list_notifications }
   end
 end
