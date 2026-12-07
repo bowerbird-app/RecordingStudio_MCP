@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `inbox.changed` webhook delivery checks the connected person through Accessible. Subscribe, SSE, and a live grant still use `AccessGrant#authorized?` (role and `in_scope?`). A rebuilt job grant with no credential skips that grant check, which would follow the OAuth app owner.
-- `PostgresBus.listening?` is true only after `LISTEN` succeeds, not merely because the listen thread is alive. Fan-out stays in-process until then, so a NOTIFY cannot beat the socket.
 - A skipped webhook delivery logs a reason and records `last_error` (and a failure, except TTL expiry, an already-inactive row, or a missing subscription). It does not return silently. Logs do not include callback secrets.
 - A subscription past `expires_at` is marked `expired` instead of left `active`.
 

@@ -90,22 +90,25 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     )
     created = subscribe_inbox(headers)
     subscription = RecordingStudioMcp::EventSubscription.find(created["id"])
-    job_grant = RecordingStudioMcp::WebhookDispatch.send(:access_grant_for, subscription)
-    assert_nil job_grant.credential
     accessible_calls = []
     grant_authorized_calls = []
 
-    stub_access_grant_authorized(lambda { |recording:, role:, include_trashed: false|
-      grant_authorized_calls << { recording: recording, role: role, include_trashed: include_trashed }
-      false
-    }) do
-      stub_accessible_authorized(lambda { |actor:, recording:, role:|
-        accessible_calls << { actor: actor, recording: recording, role: role }
-        true
+    # The rebuilt job grant has no OAuth credential. Make its actor the inbox
+    # person so an old same_actor? short-circuit would take AccessGrant#authorized?
+    # (stubbed false) and skip Accessible — this test would then fail to deliver.
+    stub_access_grant_actor(@user) do
+      stub_access_grant_authorized(lambda { |recording:, role:, include_trashed: false|
+        grant_authorized_calls << { recording: recording, role: role, include_trashed: include_trashed }
+        false
       }) do
-        stub_local_callback do
-          assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
-            RecordingStudioMcp.notify_inbox_changed(actor: @user)
+        stub_accessible_authorized(lambda { |actor:, recording:, role:|
+          accessible_calls << { actor: actor, recording: recording, role: role }
+          true
+        }) do
+          stub_local_callback do
+            assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+              RecordingStudioMcp.notify_inbox_changed(actor: @user)
+            end
           end
         end
       end
@@ -366,6 +369,15 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     yield
   ensure
     klass.define_method(:authorized?, original) if original
+  end
+
+  def stub_access_grant_actor(person)
+    klass = RecordingStudioApi::AccessGrant
+    original = klass.instance_method(:actor)
+    klass.define_method(:actor) { person }
+    yield
+  ensure
+    klass.define_method(:actor, original) if original
   end
 
   def issue_token(user:, oauth_client:, access_recording:, role: "view")

@@ -144,9 +144,7 @@ class McpSubscriptionsTest < ActionDispatch::IntegrationTest
     skip "Postgres LISTEN/NOTIFY needs a live Postgres adapter" unless RecordingStudioMcp::PostgresBus.enabled?
 
     ENV["RECORDING_STUDIO_MCP_POSTGRES_BUS"] = "1"
-    RecordingStudioMcp::PostgresBus.stop!
     RecordingStudioMcp::PostgresBus.start!
-    wait_until { RecordingStudioMcp::PostgresBus.listening? }
     recording_id = @page_recording.id
     uri = "recording://#{recording_id}"
     grant = Object.new

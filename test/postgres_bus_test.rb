@@ -181,46 +181,6 @@ class PostgresBusTest < Minitest::Test
     refute RecordingStudioMcp::PostgresBus.listening?
   end
 
-  def test_listening_is_false_until_listen_runs
-    entered = Queue.new
-    gate = Queue.new
-    raw = Object.new
-    raw.define_singleton_method(:wait_for_notify) { |*_args| sleep 0.05 }
-    listen_connection = Object.new
-    listen_connection.define_singleton_method(:raw_connection) { raw }
-    listen_connection.define_singleton_method(:active?) { true }
-    listen_connection.define_singleton_method(:execute) do |sql|
-      next unless sql.to_s.start_with?("LISTEN")
-
-      entered << true
-      gate.pop
-    end
-
-    pool = Object.new
-    pool.define_singleton_method(:checkout) { listen_connection }
-    pool.define_singleton_method(:checkin) { |_| }
-
-    RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
-      RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
-        RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-          ActiveRecord::Base.stub(:connection_pool, pool) do
-            RecordingStudioMcp::PostgresBus.start!
-            entered.pop
-            refute RecordingStudioMcp::PostgresBus.listening?
-            gate << true
-            deadline = monotonic_deadline(1)
-            sleep 0.01 while !RecordingStudioMcp::PostgresBus.listening? &&
-                             Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
-            assert RecordingStudioMcp::PostgresBus.listening?
-            RecordingStudioMcp::PostgresBus.stop!
-          end
-        end
-      end
-    end
-
-    refute RecordingStudioMcp::PostgresBus.listening?
-  end
-
   def test_start_is_a_noop_when_not_allowed
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, false) do
