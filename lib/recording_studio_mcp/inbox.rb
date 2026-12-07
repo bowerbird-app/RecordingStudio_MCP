@@ -87,7 +87,6 @@ module RecordingStudioMcp
         access_grant.access_recording
       end
     end
-    private_class_method :recording_for
 
     def present_actor?(actor)
       actor.respond_to?(:id) && actor.id.present?

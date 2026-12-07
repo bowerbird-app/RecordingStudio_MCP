@@ -15,6 +15,7 @@ This Rails host proves `recording_studio_mcp` as a remote MCP HTTP endpoint.
 - Dummy-only `/docs/mcp` (mentions `describe`)
 - Dummy-only `demo_progress` MCP tool (`RecordingStudioApi.register_endpoint`, progress under Puma)
 - Dummy registers `recording updated` and `page commented`, and enables MCP Events. The gem also registers `inbox changed` at boot.
+- Accessible `access_management_actor_scope` lists Users so named grant/revoke MCP tools can run the real GrantAccess/RevokeAccess handlers
 - `/pages` lists pages the signed-in person can see, each with an inline save form; **Ping watchers** fires the custom event; saving also fires `recording.updated` webhooks
 - `/mcp_event_receiver` is a local signed webhook inbox
 - Home still has an **Edit recording** button that saves a page so a subscribed client is notified

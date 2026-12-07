@@ -385,7 +385,7 @@ module RecordingStudioMcp
 
     def apply_named_protocol_fields(catalog, registration, properties, required)
       properties, required = apply_named_typeless_type(catalog, registration, properties, required)
-      properties, required = apply_named_member_id(registration, properties, required)
+      properties, required = apply_named_member_id(catalog, registration, properties, required)
       apply_named_index_fields(catalog, registration, properties, required)
     end
 
@@ -404,15 +404,22 @@ module RecordingStudioMcp
       registration.target.action? && registration.type.blank?
     end
 
-    def apply_named_member_id(registration, properties, required)
+    def apply_named_member_id(catalog, registration, properties, required)
       return [properties, required] unless named_member_id?(registration)
 
+      extra_required = optional_connected_root_access_id?(catalog, registration) ? [] : ["id"]
       merge_protocol_defaults(
         properties,
         required,
         { id: protocol_field(:string, "Recording id.") },
-        extra_required: ["id"]
+        extra_required: extra_required
       )
+    end
+
+    def optional_connected_root_access_id?(catalog, registration)
+      return false unless registration.target.action?
+
+      ConnectedRoot.optional_id?(catalog.access_grant, registration.type, registration.target.value)
     end
 
     def named_member_id?(registration)
@@ -673,7 +680,8 @@ module RecordingStudioMcp
                          :create_type_requirements, :lookup_clause, :update_type_requirements,
                          :attach_meta, :attach_ui_meta, :builtin_tool?, :forced_keys, :keep_contract_type?,
                          :drop_forced_keys, :apply_named_protocol_fields, :apply_named_member_id,
-                         :named_member_id?, :apply_named_index_fields, :named_list_protocol_properties,
+                         :optional_connected_root_access_id?, :named_member_id?,
+                         :apply_named_index_fields, :named_list_protocol_properties,
                          :merge_protocol_defaults,
                          :apply_named_create_parent_id, :omit_named_server_action_parent, :parent_fields,
                          :create_description, :create_properties, :caller_supplies_parent?,

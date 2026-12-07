@@ -4,26 +4,43 @@ module RecordingStudioMcp
   class Dispatcher
     private
 
-    def load_recording(recordable_type, id, include_trashed: false)
+    def load_recording(recordable_type, id, include_trashed: false, action_name: nil)
       raise RecordingStudioApi::InvalidActionInputError, "id is required" if id.blank?
 
       recording = scoped_recordings(include_trashed).find_by(id: id)
       raise RecordingStudioApi::NotFoundError, "Resource was not found in this API scope" if recording.nil?
 
       unless recording.recordable_type == recordable_type
-        raise RecordingStudioApi::NotFoundError, type_mismatch_message(recording, recordable_type)
+        raise RecordingStudioApi::NotFoundError, type_mismatch_message(recording, recordable_type, action_name)
       end
 
       recording
     end
 
-    def type_mismatch_message(recording, recordable_type)
+    def type_mismatch_message(recording, recordable_type, action_name = nil)
       expected = catalog.displayed_type_name(recordable_type)
       found = recording.recordable_type.to_s
       return "Resource was not found in this API scope" unless catalog.type_names.include?(found)
 
       actual = catalog.displayed_type_name(found)
-      "Resource type does not match #{expected}. This id is a #{actual}. Use that item's content_id."
+      "Resource type does not match #{expected}. This id is a #{actual}. " \
+        "Use that item's #{type_mismatch_id_word(recordable_type, action_name)}."
+    end
+
+    def type_mismatch_id_word(recordable_type, action_name)
+      return "root_id" if named_connected_root_access_tool?(recordable_type, action_name)
+
+      "content_id"
+    end
+
+    # Same named-tool gate as apply_connected_root_access_id!: generic
+    # capability_action stays content_id even when optional_id? is true.
+    def named_connected_root_access_tool?(recordable_type, action_name)
+      named_tool_call? && ConnectedRoot.optional_id?(access_grant, recordable_type, action_name)
+    end
+
+    def named_tool_call?
+      @tool_name.present? && !surface.tree_tool?(@tool_name)
     end
 
     def scoped_recordings(include_trashed)

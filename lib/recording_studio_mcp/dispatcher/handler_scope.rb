@@ -30,7 +30,7 @@ module RecordingStudioMcp
       lead = "Resource type does not match #{expected}. This id is a #{actual}."
       return "#{lead} Use #{tool}." if tool
 
-      "#{lead} Use that item's content_id."
+      "#{lead} Use that item's #{type_mismatch_id_word(expected_type, operation)}."
     end
 
     def mismatched_recording(expected_type, id)

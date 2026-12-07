@@ -25,6 +25,12 @@ module RecordingStudioMcp
       grant.prepend(self)
     end
 
+    def self.id_of(record)
+      return unless record.respond_to?(:id)
+
+      record.id.presence
+    end
+
     private
 
     def capture_prime_snapshot
@@ -58,9 +64,7 @@ module RecordingStudioMcp
     end
 
     def id_of(record)
-      return unless record.respond_to?(:id)
-
-      record.id.presence
+      GrantPrimeSnapshot.id_of(record)
     end
 
     def prime_parent_id
