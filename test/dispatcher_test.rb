@@ -83,10 +83,15 @@ class DispatcherTest < Minitest::Test
       payload
     end
   end
-  FakeRecording = Struct.new(:id, :recordable_type)
+  FakeRecording = Struct.new(:id, :recordable_type, :root_recording_id)
   FakeRelation = Struct.new(:recording) do
     def find_by(id:)
       recording if recording&.id.to_s == id.to_s
+    end
+  end
+  RecordingsRelation = Struct.new(:recordings) do
+    def find_by(id:)
+      Array(recordings).find { |recording| recording.id.to_s == id.to_s }
     end
   end
   FakeCatalog = Struct.new(:api) do
@@ -1242,6 +1247,74 @@ class DispatcherTest < Minitest::Test
     end
   end
 
+  def test_connected_root_grant_omitted_id_uses_the_workspace
+    with_connected_root_access_tools do |names, workspace, captured|
+      @grant.accessible_recordings = RecordingsRelation.new([workspace])
+
+      result = dispatch(names.fetch(:grant), {})
+
+      refute result[:isError], result.dig(:content, 0, :text)
+      assert_equal workspace.id, captured[:recording].id
+      assert_equal workspace.id, result.dig(:structuredContent, "id")
+    end
+  end
+
+  def test_connected_root_revoke_omitted_id_uses_the_workspace
+    with_connected_root_access_tools do |names, workspace, captured|
+      @grant.accessible_recordings = RecordingsRelation.new([workspace])
+
+      result = dispatch(names.fetch(:revoke), {})
+
+      refute result[:isError], result.dig(:content, 0, :text)
+      assert_equal workspace.id, captured[:recording].id
+    end
+  end
+
+  def test_connected_root_grant_and_revoke_resolve_a_child_id_to_the_workspace
+    with_connected_root_access_tools do |names, workspace, captured|
+      child = FakeRecording.new("page-1", "Page", workspace.id)
+      @grant.accessible_recordings = RecordingsRelation.new([workspace, child])
+
+      grant = dispatch(names.fetch(:grant), { "id" => child.id })
+      revoke = dispatch(names.fetch(:revoke), { "id" => child.id })
+
+      refute grant[:isError], grant.dig(:content, 0, :text)
+      refute revoke[:isError], revoke.dig(:content, 0, :text)
+      assert_equal workspace.id, captured[:recording].id
+    end
+  end
+
+  def test_connected_root_grant_and_revoke_refuse_an_id_outside_the_workspace
+    with_connected_root_access_tools do |names, workspace, captured|
+      @grant.accessible_recordings = RecordingsRelation.new([workspace])
+
+      grant = dispatch(names.fetch(:grant), { "id" => "foreign-1" })
+      revoke = dispatch(names.fetch(:revoke), { "id" => "foreign-1" })
+
+      assert grant[:isError]
+      assert revoke[:isError]
+      assert_equal mcp_tool_error_text(SCOPE_MISS), grant.dig(:content, 0, :text)
+      assert_equal mcp_tool_error_text(SCOPE_MISS), revoke.dig(:content, 0, :text)
+      assert_nil captured[:recording]
+    end
+  end
+
+  def test_other_types_still_require_id_on_grant_and_revoke
+    with_connected_root_access_tools do |names, workspace, captured|
+      folder = FakeRecording.new("folder-1", "Folder", workspace.id)
+      @grant.accessible_recordings = RecordingsRelation.new([workspace, folder])
+
+      grant = dispatch(names.fetch(:folder_grant), {})
+      revoke = dispatch(names.fetch(:folder_revoke), {})
+
+      assert grant[:isError]
+      assert revoke[:isError]
+      assert_includes grant.dig(:content, 0, :text), "id is required"
+      assert_includes revoke.dig(:content, 0, :text), "id is required"
+      assert_nil captured[:recording]
+    end
+  end
+
   def test_capability_action_requires_action
     RecordingStudioMcp::Catalog.stub(:for, @catalog) do
       result = dispatch("capability_action", { type: "Workspace", id: "1" })
@@ -1342,7 +1415,8 @@ class DispatcherTest < Minitest::Test
 
     assert_includes text, "Resource type does not match Workspace"
     assert_includes text, "This id is a Page"
-    assert_includes text, "content_id"
+    assert_includes text, "root_id"
+    refute_includes text, "content_id"
   end
 
   def test_type_mismatch_outside_this_api_stays_not_found
@@ -2203,6 +2277,51 @@ class DispatcherTest < Minitest::Test
   end
 
   private
+
+  def with_connected_root_access_tools
+    with_isolated_api_configuration do
+      captured = { recording: nil }
+      handler = lambda { |context|
+        captured[:recording] = context.recording
+        { json: { ok: true, id: context.recording.id } }
+      }
+      %i[grant_access revoke_access].each do |name|
+        RecordingStudioApi.register_capability_action(
+          name,
+          capability: :accessible,
+          handler: handler
+        )
+      end
+      register_tree_type("Workspace", capability_actions: %i[grant_access revoke_access])
+      register_tree_type("Folder", capability_actions: %i[grant_access revoke_access])
+      names = {
+        grant: "grant_access_to_workspace",
+        revoke: "revoke_access_to_workspace",
+        folder_grant: "grant_access_to_folder",
+        folder_revoke: "revoke_access_to_folder"
+      }
+      {
+        names[:grant] => ["Workspace", :grant_access],
+        names[:revoke] => ["Workspace", :revoke_access],
+        names[:folder_grant] => ["Folder", :grant_access],
+        names[:folder_revoke] => ["Folder", :revoke_access]
+      }.each do |tool_name, (type, action)|
+        RecordingStudioMcp.register_tool(
+          name: tool_name,
+          type: type,
+          action: action,
+          title: tool_name.tr("_", " ").capitalize,
+          description: "#{action} on #{type}.",
+          input: {},
+          output: "ok"
+        )
+      end
+      ensure_tree_server(:public, extra_tools: names.values)
+      workspace = FakeRecording.new("ws-1", "Workspace", "ws-1")
+      @grant.root_recording = workspace
+      yield names, workspace, captured
+    end
+  end
 
   def register_section_action(handler)
     RecordingStudioApi.register_capability_action(

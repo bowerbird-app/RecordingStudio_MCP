@@ -371,6 +371,63 @@ class ToolsTest < Minitest::Test
     end
   end
 
+  def test_connected_root_grant_and_revoke_leave_id_optional
+    with_isolated_api_configuration do
+      %i[grant_access revoke_access list_access].each do |name|
+        RecordingStudioApi.register_capability_action(
+          name,
+          capability: :accessible,
+          handler: ->(_context) { { json: { ok: true } } }
+        )
+      end
+      register_tree_type("Workspace", capability_actions: %i[grant_access revoke_access list_access])
+      register_tree_type("Folder", capability_actions: %i[grant_access revoke_access])
+      names = {
+        grant: "grant_access_to_workspace",
+        revoke: "revoke_access_to_workspace",
+        list: "list_access_to_workspace",
+        folder_grant: "grant_access_to_folder",
+        folder_revoke: "revoke_access_to_folder"
+      }
+      {
+        names[:grant] => ["Workspace", :grant_access],
+        names[:revoke] => ["Workspace", :revoke_access],
+        names[:list] => ["Workspace", :list_access],
+        names[:folder_grant] => ["Folder", :grant_access],
+        names[:folder_revoke] => ["Folder", :revoke_access]
+      }.each do |tool_name, (type, action)|
+        RecordingStudioMcp.register_tool(
+          name: tool_name,
+          type: type,
+          action: action,
+          title: tool_name.tr("_", " ").capitalize,
+          description: "#{action} on #{type}.",
+          input: {},
+          output: "ok"
+        )
+      end
+      ensure_tree_server(:public, extra_tools: names.values)
+      workspace = Struct.new(:id, :recordable_type).new("ws-1", "Workspace")
+      grant = role_grant(:admin)
+      grant.root_recording = workspace
+      tools = RecordingStudioMcp::Tools.definitions(access_grant: grant).index_by { |tool| tool[:name] }
+
+      workspace_grant = tools.fetch(names[:grant]).fetch(:inputSchema)
+      workspace_revoke = tools.fetch(names[:revoke]).fetch(:inputSchema)
+      list_access = tools.fetch(names[:list]).fetch(:inputSchema)
+      folder_grant = tools.fetch(names[:folder_grant]).fetch(:inputSchema)
+      folder_revoke = tools.fetch(names[:folder_revoke]).fetch(:inputSchema)
+
+      assert workspace_grant.fetch(:properties).key?(:id)
+      assert workspace_revoke.fetch(:properties).key?(:id)
+      refute_includes Array(workspace_grant[:required]), "id"
+      refute_includes Array(workspace_revoke[:required]), "id"
+      assert_includes list_access.fetch(:required), "id"
+      assert_includes folder_grant.fetch(:required), "id"
+      assert_includes folder_revoke.fetch(:required), "id"
+    end
+  end
+
   def test_named_action_keeps_contract_id_over_the_protocol_default
     with_isolated_api_configuration do
       RecordingStudioApi.register_capability_action(

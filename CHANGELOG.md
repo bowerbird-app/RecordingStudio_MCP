@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.10] - 2026-12-07
+
+### Changed
+- Named grant and revoke tools on the connected root type leave `id` optional. A missing `id` uses the connection workspace (`access_grant.scope_recording` / `root_recording`). A child id under that workspace resolves to the root before the call. An id outside that workspace is still not found. Other types' grant and revoke tools still require `id`. The HTTP API is unchanged.
+- A type-mismatch tool error that has no sibling tool now says to use that item's `root_id`, not `content_id`.
+
+### Upgrade notes
+- Bump to `0.54.10`. Previous version is `0.54.9`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.9] - 2026-12-07
 
 ### Fixed
@@ -1584,7 +1593,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...HEAD
+[0.54.10]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...v0.54.10
 [0.54.9]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...v0.54.9
 [0.54.8]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...v0.54.8
 [0.54.7]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...v0.54.7

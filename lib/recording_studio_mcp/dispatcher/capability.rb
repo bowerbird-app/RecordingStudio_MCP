@@ -8,6 +8,7 @@ module RecordingStudioMcp
       named_tool = type_name.present?
       recordable_type = named_recordable_type(type_name) || catalog.resolve_type!(args["type"])
       action = enabled_capability_action!(recordable_type, args["action"].to_s)
+      apply_connected_root_access_id!(recordable_type, action, args)
       lookup = capability_lookup(recordable_type, action)
       if custom_capability?(lookup, action)
         call_capability_handler(lookup.handler, args, action, recordable_type, named_tool: named_tool)
@@ -23,6 +24,29 @@ module RecordingStudioMcp
       return name if catalog.displayed_type_names.key?(name)
 
       raise RecordingStudioApi::NotFoundError, catalog.unknown_type_message(name)
+    end
+
+    def apply_connected_root_access_id!(recordable_type, action, args)
+      workspace = connected_root_access_workspace(recordable_type, action)
+      return unless workspace
+
+      args["id"] = resolved_connected_root_id(workspace, args["id"])
+    end
+
+    def connected_root_access_workspace(recordable_type, action)
+      return unless ConnectedRoot.optional_id?(access_grant, recordable_type, action.name)
+
+      workspace = ConnectedRoot.recording(access_grant)
+      workspace if workspace.respond_to?(:id)
+    end
+
+    def resolved_connected_root_id(workspace, id)
+      return workspace.id.to_s if id.blank? || ConnectedRoot.descendant?(
+        scoped_recordings(false).find_by(id: id),
+        workspace
+      )
+
+      id.to_s
     end
 
     def capability_lookup(recordable_type, action)

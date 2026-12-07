@@ -23,7 +23,7 @@ module RecordingStudioMcp
       return "Resource was not found in this API scope" unless catalog.type_names.include?(found)
 
       actual = catalog.displayed_type_name(found)
-      "Resource type does not match #{expected}. This id is a #{actual}. Use that item's content_id."
+      "Resource type does not match #{expected}. This id is a #{actual}. Use that item's root_id."
     end
 
     def scoped_recordings(include_trashed)
