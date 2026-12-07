@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.11
+
+Previous version is `0.54.10`. No MCP migration.
+
+Hosts with endpoint-backed MCP types such as Notifications 0.26.0 (`Notification`, `NotificationPreference`) can boot on this gem. Those types use `register_endpoint` and `register_tool` with `endpoint:`. They do not need `register_recordable_type_api`. Recordable types still must be on the named API. The error for a missing recordable type is unchanged (`MCP type {name} is not on API {api}`).
+
 ## 0.54.10
 
 Previous version is `0.54.9`. No MCP migration.
