@@ -168,6 +168,7 @@ class PostgresBusTest < Minitest::Test
                   assert Rails.const_defined?(:Server)
                   RecordingStudioMcp::PostgresBus.start!
                   wait_until_listening
+                  assert RecordingStudioMcp::PostgresBus.started?
                   assert RecordingStudioMcp::PostgresBus.listening?
                   RecordingStudioMcp::PostgresBus.stop!
                 end
@@ -185,6 +186,7 @@ class PostgresBusTest < Minitest::Test
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, false) do
         RecordingStudioMcp::PostgresBus.start!
+        refute RecordingStudioMcp::PostgresBus.started?
         refute RecordingStudioMcp::PostgresBus.listening?
       end
     end
@@ -204,6 +206,7 @@ class PostgresBusTest < Minitest::Test
           ActiveRecord::Base.stub(:connection_pool, pool) do
             RecordingStudioMcp::PostgresBus.start!
             listen_started.pop
+            assert RecordingStudioMcp::PostgresBus.started?
             refute RecordingStudioMcp::PostgresBus.listening?
             allow_listen << true
             wait_until_listening
@@ -283,7 +286,7 @@ class PostgresBusTest < Minitest::Test
           RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
             ActiveRecord::Base.stub(:connection_pool, pool) do
               RecordingStudioMcp::PostgresBus.start!
-              sleep 0.15
+              wait_until(message: "listen payload delivered") { payloads.any? }
               RecordingStudioMcp::PostgresBus.stop!
             end
           end
@@ -316,7 +319,7 @@ class PostgresBusTest < Minitest::Test
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
           ActiveRecord::Base.stub(:connection_pool, pool) do
             RecordingStudioMcp::PostgresBus.start!
-            sleep 0.1
+            wait_until_listening
             RecordingStudioMcp::PostgresBus.stop!
             RecordingStudioMcp::PostgresBus.stop!
           end
@@ -359,8 +362,7 @@ class PostgresBusTest < Minitest::Test
               ActiveRecord::Base.stub(:connection_pool, pool) do
                 Rails.stub(:logger, logger) do
                   RecordingStudioMcp::PostgresBus.start!
-                  deadline = monotonic_deadline(1)
-                  sleep 0.01 while opens < 3 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+                  wait_until(timeout: 1, message: "three LISTEN opens") { opens >= 3 }
                   RecordingStudioMcp::PostgresBus.stop!
                 end
               end
@@ -414,8 +416,7 @@ class PostgresBusTest < Minitest::Test
               ActiveRecord::Base.stub(:connection_pool, pool) do
                 Rails.stub(:logger, logger) do
                   RecordingStudioMcp::PostgresBus.start!
-                  deadline = monotonic_deadline(2)
-                  sleep 0.01 while waits < 1 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+                  wait_until(timeout: 2, message: "wait_for_notify ran") { waits >= 1 }
                   assert RecordingStudioMcp::PostgresBus.listening?
                   RecordingStudioMcp::PostgresBus.stop!
                 end
@@ -469,8 +470,7 @@ class PostgresBusTest < Minitest::Test
             }) do
               ActiveRecord::Base.stub(:connection_pool, pool) do
                 RecordingStudioMcp::PostgresBus.start!
-                deadline = monotonic_deadline(3)
-                sleep 0.01 while waits < 1 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+                wait_until(timeout: 3, message: "wait_for_notify ran") { waits >= 1 }
                 assert RecordingStudioMcp::PostgresBus.listening?,
                        "expected recovery after #{failure_count} failures (opens=#{opens}, waits=#{waits})"
                 RecordingStudioMcp::PostgresBus.stop!
@@ -520,8 +520,7 @@ class PostgresBusTest < Minitest::Test
             assert_empty checked_in
             assert_includes log_io.string, "did not stop within"
             gate << true
-            deadline = monotonic_deadline(3)
-            sleep 0.01 while checked_in.empty? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+            wait_until(timeout: 3, message: "listen connection checked in") { checked_in.any? }
           end
         end
       end
@@ -552,35 +551,5 @@ class PostgresBusTest < Minitest::Test
     yield
   ensure
     Rails.send(:remove_const, :Server) if !already && defined?(Rails) && Rails.const_defined?(:Server)
-  end
-
-  def monotonic_deadline(seconds)
-    Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
-  end
-
-  def wait_until_listening(timeout: 2)
-    deadline = monotonic_deadline(timeout)
-    sleep 0.01 while !RecordingStudioMcp::PostgresBus.listening? &&
-                     Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
-  end
-
-  def gated_listen_connection(raw, listen_started, allow_listen)
-    listen_connection = Object.new
-    listen_connection.define_singleton_method(:execute) do |sql|
-      next unless sql.to_s.start_with?("LISTEN")
-
-      listen_started << true
-      allow_listen.pop
-    end
-    listen_connection.define_singleton_method(:raw_connection) { raw }
-    listen_connection.define_singleton_method(:active?) { true }
-    listen_connection
-  end
-
-  def stub_pool(listen_connection)
-    pool = Object.new
-    pool.define_singleton_method(:checkout) { listen_connection }
-    pool.define_singleton_method(:checkin) { |_| }
-    pool
   end
 end

@@ -13,7 +13,7 @@ module RecordingStudioMcp
 
     def deliver(event_name:, recording_id:, recording:, actor:)
       listen_ready = PostgresBus.listening?
-      if PostgresBus.enabled?
+      if PostgresBus.enabled? && PostgresBus.started?
         PostgresBus.publish(event_name: event_name, recording_id: recording_id, actor: actor)
         return if listen_ready
       end

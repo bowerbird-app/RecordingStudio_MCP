@@ -90,7 +90,8 @@ class PostgresBusProcessTest < Minitest::Test
       ActiveRecord::Base.connection.select_value("SELECT 1")
       bus.start!
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
-      sleep 0.01 while !bus.listening? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+      sleep 0.01 until bus.listening? || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+      raise "timed out waiting for PostgresBus.listening?" unless bus.listening?
       puts "PROBE started=\#{bus.listening?} pid=\#{Process.pid}"
     RUBY
 
@@ -128,9 +129,7 @@ class PostgresBusProcessTest < Minitest::Test
           ActiveRecord::Base.stub(:connection_pool, pool) do
             RecordingStudioMcp::PostgresBus.start!
             checked_out.pop
-            deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
-            sleep 0.01 while !RecordingStudioMcp::PostgresBus.listening? &&
-                             Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+            wait_until_listening
             assert RecordingStudioMcp::PostgresBus.listening?
 
             pid = fork { exit }
@@ -165,7 +164,8 @@ class PostgresBusProcessTest < Minitest::Test
       RecordingStudioMcp::PostgresBus.start!
       bus = RecordingStudioMcp::PostgresBus
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
-      sleep 0.01 while !bus.listening? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+      sleep 0.01 until bus.listening? || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+      raise "timed out waiting for PostgresBus.listening?" unless bus.listening?
       puts "PROBE allowed=\#{bus.start_allowed?} listening=\#{bus.listening?} enabled=\#{bus.enabled?}"
       puts "SERVER=\#{Rails.const_defined?(:Server)}"
       puts "RUNNER=\#{defined?(Rails::Command::RunnerCommand).inspect}"

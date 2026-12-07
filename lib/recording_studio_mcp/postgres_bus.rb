@@ -54,6 +54,12 @@ module RecordingStudioMcp
       mutex.synchronize { @listen_ready == true }
     end
 
+    # True while start! has a live listen thread. False when the bus was never
+    # started, or after stop! clears the thread.
+    def started?
+      mutex.synchronize { @thread&.alive? == true }
+    end
+
     def start!
       return unless enabled?
       return unless start_allowed?
@@ -264,7 +270,7 @@ module RecordingStudioMcp
     def open_listen_socket
       connection = listen_connection
       connection.execute("LISTEN #{CHANNEL}")
-      mutex.synchronize { @listen_ready = true }
+      mutex.synchronize { @listen_ready = true if @running }
       connection.raw_connection
     end
     private_class_method :open_listen_socket

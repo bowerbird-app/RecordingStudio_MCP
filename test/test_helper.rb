@@ -6,6 +6,7 @@ require_relative "simplecov_helper"
 require_relative "recordable_metric_tool_helpers"
 require_relative "isolated_mcp_servers"
 require_relative "support/mcp_tool_error_text"
+require_relative "support/postgres_bus_test_helpers"
 require "minitest/autorun"
 require "rails"
 require "active_support/time"
@@ -114,6 +115,7 @@ module Minitest
     include IsolatedApiConfiguration
     include IsolatedMcpConfiguration
     include McpToolErrorText
+    include PostgresBusTestHelpers
     prepend ConnectionCleanup
   end
 end

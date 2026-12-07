@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.54.11] - 2026-12-07
 
 ### Fixed
-- `PostgresBus.listening?` is true only after `LISTEN` succeeds on the dedicated connection, and is false again while reconnecting. `start!` resets that flag under the mutex. Fan-out on Postgres still `NOTIFY`s other processes during the startup and reconnect window, and this process also delivers locally until it is listening.
+- `PostgresBus.listening?` is true only after `LISTEN` succeeds on the dedicated connection, and is false again while reconnecting. `start!` resets that flag under the mutex. `PostgresBus.started?` is true while the listen thread is alive.
+- On Postgres, fan-out `NOTIFY`s other processes and also delivers locally only while the listen thread is alive but not yet LISTEN-ready. If `LISTEN` finishes during that `NOTIFY`, this process can deliver the same event twice. MCP clients can see two `notifications/resources/updated` messages. Webhooks are not doubled. If `listening?` reads true and the socket then dies, this process can still drop the event. That hole is the same as on main, in a shorter window. When the bus was never started (`rails console`, `rails runner`, Rake, or `RECORDING_STUDIO_MCP_POSTGRES_BUS=0`), fan-out stays local-only, same as main.
 
 ### Upgrade notes
 - Bump to `0.54.11`. Previous version is `0.54.10` (this note may rebase after #153 / #154). No MCP migration. See [UPGRADING.md](UPGRADING.md).

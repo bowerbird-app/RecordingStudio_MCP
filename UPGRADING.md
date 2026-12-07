@@ -4,7 +4,11 @@
 
 Previous version is `0.54.10`. This note may rebase after #153 / #154. No MCP migration.
 
-`PostgresBus.listening?` means this process has successfully run `LISTEN`, not only that the listen thread is alive. It is false again while the bus reconnects, until `LISTEN` succeeds. On Postgres, a save still `NOTIFY`s other processes during that window. This process also delivers to its local subscribers until it is listening, so other workers do not miss the event.
+`PostgresBus.listening?` means this process has successfully run `LISTEN`, not only that the listen thread is alive. It is false again while the bus reconnects, until `LISTEN` succeeds. `PostgresBus.started?` is true while that thread is alive.
+
+On Postgres, a save `NOTIFY`s other processes and also delivers locally only while the listen thread is alive but not yet LISTEN-ready. If `LISTEN` finishes during that `NOTIFY`, this process can deliver the same event twice. MCP clients can see two `notifications/resources/updated` messages. Webhooks are not doubled. If `listening?` reads true and the socket then dies, this process can still drop the event. That hole is the same as on main, in a shorter window.
+
+When the bus was never started (`rails console`, `rails runner`, Rake, or `RECORDING_STUDIO_MCP_POSTGRES_BUS=0`), a save stays local-only, same as main.
 
 ## 0.54.8
 
