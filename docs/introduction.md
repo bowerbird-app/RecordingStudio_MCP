@@ -17,7 +17,7 @@ Type arguments, docs tags, and resource reads use a short public name. `Recordin
 
 JSON HTTP APIs stay on Scalar. This gem's docs page is MCP only.
 
-A failed tool call (`isError: true`) ends the visible text with `Send a support ticket about this problem?`. The sentence is added once. The API authorization message itself is unchanged.
+A failed tool call (`isError: true`) returns the friendly text on `content` and omits `structuredContent`. The visible text ends with `Send a support ticket about this problem?` except when the called tool is a support-ticket tool. The sentence is added once. A message with no ending punctuation gets a period first. The API authorization message itself is unchanged. An unknown tool name is a short message plus a closest allowed-tool suggestion when there is one.
 
 Initialize reports `tools.listChanged: true`. A live session that has already called `tools/list` or `tools/call` receives `notifications/tools/list_changed` on the next `tools/list` or `tools/call` when the named API or the catalog generation changes. A tool call does not rebuild the tool list to check. The notice goes out on that process's listen stream. A client that is not listening does not receive it. A deploy drops in-memory sessions, so that notice does not cross a restart. Reconnect after a deploy when the app ignores the notice.
 

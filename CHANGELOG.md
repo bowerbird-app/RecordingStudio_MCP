@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.9] - 2026-12-07
+
+### Fixed
+- MCP tool errors (`isError: true`) no longer put extra keys such as `details` or `code` on `structuredContent`. Strict clients require `structuredContent` to match that tool's `outputSchema`. The friendly text stays on `content`. `structuredContent` is omitted on the error path.
+
+### Changed
+- The support-ticket sentence is skipped when the called tool is itself a support-ticket tool (name or registered title, description, or output mentions a support ticket).
+- `ErrorText.with_support_ticket` adds a period when the original message has no ending punctuation (`id is required. Send a support ticket about this problem?`).
+- Unknown tools return a short message and a closest-match suggestion from the caller's allowed tools (`Unknown tool publish_presskit. Did you mean publish_press_kit?`). There is no full allowed-tool list. A name with no close match is only `Unknown tool {name}.`
+
+### Upgrade notes
+- Bump to `0.54.9`. Previous version is `0.54.8`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.8] - 2026-12-07
 
 ### Fixed
@@ -1571,7 +1584,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...HEAD
+[0.54.9]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...v0.54.9
 [0.54.8]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...v0.54.8
 [0.54.7]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...v0.54.7
 [0.54.6]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...v0.54.6

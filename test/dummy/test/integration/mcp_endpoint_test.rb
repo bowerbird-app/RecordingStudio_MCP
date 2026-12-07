@@ -658,7 +658,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
     message = payload.dig("result", "content", 0, "text")
     assert_includes message, "Page cannot be recorded under Page"
     refute_includes message, "parent_id"
-    assert_equal "parent_id", payload.dig("result", "structuredContent", "details", 0, "attribute")
+    refute payload.fetch("result").key?("structuredContent")
   end
 
   test "mcp does not serve records when api access is disabled" do
@@ -819,8 +819,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
       assert_equal true, body.dig("result", "isError"), message
       assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
-      assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
-      refute body.dig("result", "structuredContent").key?("fingerprint")
+      refute body.fetch("result").key?("structuredContent")
       assert_equal before, page_count
       assert_equal first.fetch("id"), successful_tool(token, "create", arguments).fetch("id")
     end
@@ -856,7 +855,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
       assert_equal true, body.dig("result", "isError"), message
       assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
-      assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
+      refute body.fetch("result").key?("structuredContent")
       assert_equal before, page_count
       assert_equal first.fetch("id"), successful_tool(token, "create", arguments).fetch("id")
     end
@@ -939,8 +938,7 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
 
         assert_equal true, body.dig("result", "isError"), message
         assert_equal mcp_tool_error_text("Idempotency key already used with different parameters"), message
-        assert_equal "idempotency_key_reused", body.dig("result", "structuredContent", "code")
-        refute body.dig("result", "structuredContent").key?("fingerprint")
+        refute body.fetch("result").key?("structuredContent")
         assert_equal before, page_count
         assert_equal calls, OneShotWorkspaceNote.calls
         assert_equal first.fetch("id"), successful_tool(token, "capability_action", arguments).fetch("id")

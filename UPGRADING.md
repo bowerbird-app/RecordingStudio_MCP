@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.9
+
+Previous version is `0.54.8`. No MCP migration.
+
+A failed tool call (`isError: true`) still returns the friendly text on `content`. It no longer attaches `structuredContent` with `details` or `code`. Those keys are not on the tool `outputSchema`, and strict clients rejected the whole reply. Read the visible text. The support-ticket sentence is unchanged except: a message with no ending punctuation gets a period first, and a call to a support-ticket tool does not append the sentence. An unknown tool name is a short message plus a closest allowed-tool suggestion when DidYouMean finds one. There is no full tool list.
+
 ## 0.54.8
 
 Previous version is `0.54.7`. No MCP migration.

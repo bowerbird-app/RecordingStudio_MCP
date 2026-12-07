@@ -239,10 +239,33 @@ class DispatcherTest < Minitest::Test
   def test_unknown_tool_is_error
     RecordingStudioMcp::Catalog.stub(:for, @catalog) do
       result = dispatch("explode", {})
+      text = result.dig(:content, 0, :text)
 
       assert_equal true, result[:isError]
-      assert_includes result.dig(:content, 0, :text), "Unknown tool"
-      assert_includes result.dig(:content, 0, :text), "describe"
+      assert_equal mcp_tool_error_text("Unknown tool explode."), text
+      refute_includes text, "Allowed tools"
+      refute_includes text, "Did you mean"
+      refute result.key?(:structuredContent)
+    end
+  end
+
+  def test_unknown_tool_suggests_the_closest_allowed_name
+    with_isolated_api_configuration do
+      register_mcp_endpoint_tool(
+        :publish_press_kit,
+        http_verb: :post,
+        path: "press-kits/publish",
+        handler: ->(_context) { { ok: true } }
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :publish_press_kit }
+
+      result = dispatch("publish_presskit", {})
+      text = result.dig(:content, 0, :text)
+
+      assert result[:isError]
+      assert_equal mcp_tool_error_text("Unknown tool publish_presskit. Did you mean publish_press_kit?"), text
+      refute_includes text, "Allowed tools"
+      refute_includes text, "describe"
     end
   end
 
@@ -501,7 +524,7 @@ class DispatcherTest < Minitest::Test
 
                 assert result[:isError]
                 assert_equal mcp_tool_error_text("This plan includes 3 pages"), result.dig(:content, 0, :text)
-                assert_equal "plan_limit", result.dig(:structuredContent, "code")
+                refute result.key?(:structuredContent)
               end
             end
           end
@@ -575,17 +598,7 @@ class DispatcherTest < Minitest::Test
 
               assert result[:isError]
               assert_includes result.dig(:content, 0, :text), "unknown_field"
-              assert_equal(
-                [
-                  {
-                    "attribute" => "unknown_field",
-                    "message" => "is unknown",
-                    "full_message" => "unknown_field is unknown",
-                    "type" => "unknown"
-                  }
-                ],
-                result.dig(:structuredContent, "details")
-              )
+              refute result.key?(:structuredContent)
             end
           end
         end
@@ -1515,7 +1528,7 @@ class DispatcherTest < Minitest::Test
     end
   end
 
-  def test_unknown_tool_on_catalog_only_host_lists_endpoint_names
+  def test_unknown_tool_on_catalog_only_host_does_not_list_allowed_names
     with_isolated_api_configuration do
       register_mcp_endpoint_tool(
         :echo,
@@ -1526,11 +1539,64 @@ class DispatcherTest < Minitest::Test
       RecordingStudioMcp.register_server(:public, api: :public) { include_tools :echo }
 
       result = dispatch("explode", {})
+      text = result.dig(:content, 0, :text)
 
       assert result[:isError]
-      assert_includes result.dig(:content, 0, :text), "Unknown tool explode"
-      assert_includes result.dig(:content, 0, :text), "echo"
-      assert_includes result.dig(:content, 0, :text), "describe"
+      assert_includes text, "Unknown tool explode"
+      refute_includes text, "Allowed tools"
+      refute_includes text, "echo"
+    end
+  end
+
+  def test_support_ticket_tool_errors_omit_the_support_ticket_prompt
+    with_isolated_api_configuration do
+      register_mcp_endpoint_tool(
+        :open_support_ticket,
+        http_verb: :post,
+        path: "support-tickets",
+        handler: lambda { |_context|
+          raise RecordingStudioApi::InvalidActionInputError, "subject is required"
+        }
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :open_support_ticket }
+
+      result = dispatch("open_support_ticket", {})
+      text = result.dig(:content, 0, :text)
+
+      assert result[:isError]
+      assert_equal "subject is required", text
+      refute_includes text, RecordingStudioMcp::ErrorText::SENTENCE
+      refute result.key?(:structuredContent)
+    end
+  end
+
+  def test_validation_error_structured_content_matches_the_tool_output_schema
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      result = dispatch("read_skill", {})
+      schema = RecordingStudioMcp::Tools.read_skill_tool(@catalog).fetch(:outputSchema)
+
+      assert_equal mcp_tool_error_text("name is required"), result.dig(:content, 0, :text)
+      assert_tool_error_matches_output_schema(result, schema)
+    end
+  end
+
+  def test_domain_error_structured_content_matches_the_tool_output_schema
+    schema = RecordingStudioMcp::Tools.list_tool(@catalog).fetch(:outputSchema)
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      RecordingStudioApi.stub(:recordable_registration_for, FakeRegistration.new(true)) do
+        RecordingStudioApi.stub(:resource_action, lambda { |*|
+          raise RecordingStudioApi::AuthorizationError, "forbidden"
+        }) do
+          RecordingStudioApi.stub(:resource_name_for, "workspaces") do
+            RecordingStudioApi.stub(:default_api_version, "v1") do
+              result = dispatch("list", { "type" => "Workspace" })
+
+              assert_equal mcp_tool_error_text("forbidden"), result.dig(:content, 0, :text)
+              assert_tool_error_matches_output_schema(result, schema)
+            end
+          end
+        end
+      end
     end
   end
 
@@ -2257,6 +2323,16 @@ class DispatcherTest < Minitest::Test
       end
     end
     result.dig(:content, 0, :text)
+  end
+
+  def assert_tool_error_matches_output_schema(result, schema)
+    assert_equal true, result[:isError]
+    assert result.dig(:content, 0, :text).present?
+    return unless result.key?(:structuredContent)
+
+    payload = result[:structuredContent]
+    error = RecordingStudioMcp::JsonObjectSchema.error_for(schema.deep_stringify_keys, payload)
+    assert_nil error, error.to_s
   end
 
   def dispatch(tool_name, arguments, request_context: nil)

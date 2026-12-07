@@ -107,6 +107,23 @@ class McpRecordableMetricsTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "error replies with an outputSchema omit extra structuredContent keys" do
+    token = issue_token
+    listed = mcp(token, "tools/list").dig("result", "tools").index_by { |tool| tool.fetch("name") }
+
+    validation = call_tool(token, "folders-total", filter: { missing: "Ada" })
+    refusal = call_tool(token, "list", type: "Nope")
+
+    assert_equal true, validation.fetch("isError")
+    assert_equal mcp_tool_error_text("Unknown filters: missing"), validation.dig("content", 0, "text")
+    assert_error_matches_output_schema(listed.fetch("folders-total").fetch("outputSchema"), validation)
+
+    assert_equal true, refusal.fetch("isError")
+    assert_includes refusal.dig("content", 0, "text"), "Unknown type Nope"
+    assert_includes refusal.dig("content", 0, "text"), RecordingStudioMcp::ErrorText::SENTENCE
+    assert_error_matches_output_schema(listed.fetch("list").fetch("outputSchema"), refusal)
+  end
+
   test "unknown filters and rejected windows match the api" do
     token = issue_token
 
@@ -243,6 +260,13 @@ class McpRecordableMetricsTest < ActionDispatch::IntegrationTest
 
   def call_tool(token, name, **arguments)
     mcp(token, "tools/call", name: name, arguments: arguments).fetch("result")
+  end
+
+  def assert_error_matches_output_schema(schema, result)
+    assert_equal true, result.fetch("isError")
+    return unless result.key?("structuredContent")
+
+    assert_empty OutputSchemaCheck.errors(schema, result.fetch("structuredContent"))
   end
 
   def mcp(token, method, **params)
