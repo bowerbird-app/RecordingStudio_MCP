@@ -54,6 +54,31 @@ class FanoutTest < Minitest::Test
     end
   end
 
+  def test_postgres_notifies_and_delivers_locally_until_listen_ready
+    with_isolated_mcp_configuration do
+      RecordingStudioMcp.register_event("recording updated")
+      published = []
+      local = []
+      RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:listening?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:publish, lambda { |event_name:, recording_id: nil, actor: nil|
+            published << [event_name, recording_id, actor]
+          }) do
+            RecordingStudioMcp::Notifier.stub(:deliver_local, lambda { |**kwargs|
+              local << kwargs
+            }) do
+              RecordingStudioMcp::Fanout.publish(event_name: "recording updated", recording_id: 12)
+            end
+          end
+        end
+      end
+
+      assert_equal [["recording updated", 12, nil]], published
+      assert_equal "recording updated", local.first[:event_name]
+      assert_equal 12, local.first[:recording_id]
+    end
+  end
+
   def test_bad_listen_payload_is_ignored
     RecordingStudioMcp::PostgresBus.handle_payload("not-json")
     RecordingStudioMcp::PostgresBus.handle_payload({ "event" => "", "id" => "" }.to_json)

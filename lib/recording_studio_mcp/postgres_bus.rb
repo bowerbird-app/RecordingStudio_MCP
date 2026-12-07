@@ -48,8 +48,10 @@ module RecordingStudioMcp
       ActiveRecord::Base.connection.execute("NOTIFY #{CHANNEL}, #{quoted}")
     end
 
+    # True only after LISTEN has succeeded on the dedicated connection.
+    # False while the thread is starting, reconnecting, or stopped.
     def listening?
-      mutex.synchronize { @thread&.alive? == true }
+      mutex.synchronize { @listen_ready == true }
     end
 
     def start!
@@ -59,6 +61,7 @@ module RecordingStudioMcp
       mutex.synchronize do
         return if @thread&.alive?
 
+        @listen_ready = false
         @owner_pid = Process.pid
         register_shutdown_hook!
         @running = true
@@ -73,6 +76,7 @@ module RecordingStudioMcp
       thread = nil
       mutex.synchronize do
         @running = false
+        @listen_ready = false
         thread = @thread
         @thread = nil
         @last_warn_at = nil
@@ -200,11 +204,13 @@ module RecordingStudioMcp
         end
       end
     ensure
+      mutex.synchronize { @listen_ready = false }
       release_listen_connection
     end
     private_class_method :listen_loop
 
     def handle_listen_failure(error, attempts)
+      mutex.synchronize { @listen_ready = false }
       log_warn_rate_limited(
         :listen_failure,
         "LISTEN failed (attempt #{attempts + 1}): #{error.class}: #{error.message}"
@@ -258,6 +264,7 @@ module RecordingStudioMcp
     def open_listen_socket
       connection = listen_connection
       connection.execute("LISTEN #{CHANNEL}")
+      mutex.synchronize { @listen_ready = true }
       connection.raw_connection
     end
     private_class_method :open_listen_socket
