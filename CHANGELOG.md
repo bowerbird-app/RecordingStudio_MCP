@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.12] - 2026-12-07
+
+### Fixed
+- Endpoint-backed MCP types no longer crash `ToolSurface.for` / `tools/list` with `undefined method 'public_name' for nil`. Public names for those types are the MCP `register_type` name (or that registration's `type`), not a recordable API registration. Recordable types still use `registration.public_name`. Hosts such as Notifications 0.26.0 (`Notification`, `NotificationPreference`) can list tools after boot.
+
+### Upgrade notes
+- Bump to `0.54.12`. Previous version is `0.54.11`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.11] - 2026-12-07
 
 ### Fixed
@@ -1601,7 +1609,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...HEAD
+[0.54.12]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...v0.54.12
 [0.54.11]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...v0.54.11
 [0.54.10]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...v0.54.10
 [0.54.9]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...v0.54.9

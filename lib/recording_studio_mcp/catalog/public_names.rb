@@ -14,11 +14,20 @@ module RecordingStudioMcp
       private
 
       def build_displayed_type_names
-        registered_types.index_with { |type| registration_for(type).public_name }
+        registered_types.index_with { |type| public_name_for(type) }
       end
 
       def type_name_matches(name)
-        registered_types.select { |type| registration_for(type).public_name == name }
+        registered_types.select { |type| public_name_for(type) == name }
+      end
+
+      def public_name_for(type)
+        name = type.to_s
+        recordable = registration_for(name)
+        return recordable.public_name if recordable
+
+        mcp_type = RecordingStudioMcp.configuration.type(name)
+        mcp_type&.type.presence || name
       end
     end
   end
