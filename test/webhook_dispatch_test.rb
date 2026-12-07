@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "logger"
 
 class WebhookDispatchTest < Minitest::Test
   FakeRecording = Struct.new(:id, :recordable_type)
@@ -245,5 +246,92 @@ class WebhookDispatchTest < Minitest::Test
     assert_equal oauth_client, captured.api_client
     assert_equal access_recording, captured.access_recording
     assert_equal :root, captured.root_recording
+  end
+
+  def test_inbox_delivery_is_allowed_when_accessible_allows_the_person
+    with_inbox_delivery_stubs(watch: true) do |subscription, person|
+      assert RecordingStudioMcp::WebhookDispatch.delivery_allowed?(subscription: subscription, actor: person)
+    end
+  end
+
+  def test_inbox_delivery_is_allowed_even_when_grant_owner_check_would_refuse
+    with_inbox_delivery_stubs(watch: true) do |subscription, person|
+      assert_nil RecordingStudioMcp::WebhookDispatch.delivery_skip_reason(
+        subscription: subscription, actor: person
+      )
+    end
+  end
+
+  def test_inbox_delivery_is_refused_when_accessible_refuses_the_person
+    with_inbox_delivery_stubs(watch: false) do |subscription, person|
+      assert_equal "not allowed", RecordingStudioMcp::WebhookDispatch.delivery_skip_reason(
+        subscription: subscription, actor: person
+      )
+    end
+  end
+
+  def test_skip_logs_missing_subscription_without_failure
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::WebhookDispatch.skip!(nil, "subscription missing")
+    end
+
+    assert_includes log.string, "subscription missing"
+    refute_includes log.string, "whsec_"
+  end
+
+  def test_skip_does_not_record_failure_for_inactive_subscription
+    subscription = FakeSubscription.new(id: "sub_dead", failure_message: nil)
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::WebhookDispatch.skip!(subscription, "inactive")
+    end
+
+    assert_nil subscription.failure_message
+    assert_includes log.string, "inactive"
+    assert_includes log.string, "sub_dead"
+  end
+
+  def test_skip_records_failure_and_logs_without_secrets
+    subscription = FakeSubscription.new(id: "sub_skip", failure_message: nil)
+    subscription.define_singleton_method(:callback_secret) { "whsec_secret-value" }
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::WebhookDispatch.skip!(subscription, "inbox actor missing")
+    end
+
+    assert_equal "inbox actor missing", subscription.failure_message
+    output = log.string
+    assert_includes output, "skipped delivery"
+    assert_includes output, "sub_skip"
+    assert_includes output, "inbox actor missing"
+    refute_includes output, "whsec_secret-value"
+    refute_includes output, "secret-value"
+  end
+
+  private
+
+  def with_inbox_delivery_stubs(watch:)
+    person = Object.new
+    person.define_singleton_method(:id) { "person-1" }
+    subscription = FakeSubscription.new(id: "sub_inbox")
+    subscription.define_singleton_method(:event_name) { "inbox.changed" }
+    subscription.define_singleton_method(:active?) { true }
+    grant = Object.new
+    grant.define_singleton_method(:authorized?) { |**| false }
+    kept = Object.new
+    kept.define_singleton_method(:kept?) { true }
+    grant.define_singleton_method(:access_recording) { kept }
+
+    RecordingStudioMcp::WebhookDispatch.stub(:inbox_actor_match?, true) do
+      RecordingStudioMcp::WebhookDispatch.stub(:access_grant_for, grant) do
+        RecordingStudioMcp::Inbox.stub(:actor_may_watch?, watch) do
+          yield subscription, person
+        end
+      end
+    end
   end
 end

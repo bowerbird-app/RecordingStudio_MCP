@@ -94,7 +94,9 @@ class InboxWatchTest < Minitest::Test
       stranger = open_inbox_listener(actor: other, allowed_ids: [7])
       recording_only = open_recording_listener(actor: mine, allowed_ids: [7])
 
-      RecordingStudioMcp.notify_inbox_changed(actor: mine)
+      RecordingStudioAccessible.stub(:authorized?, true) do
+        RecordingStudioMcp.notify_inbox_changed(actor: mine)
+      end
 
       payload = watching.shift_pending(timeout: 0)
       assert_equal "notifications/resources/updated", payload[:method]
@@ -111,7 +113,9 @@ class InboxWatchTest < Minitest::Test
       RecordingStudioMcp.register_event("inbox changed")
       watching = open_inbox_listener(actor: FakeActor.new("person-1"), allowed_ids: [7])
 
-      RecordingStudioMcp.notify_inbox_changed(actor: FakeActor.new("person-2"))
+      RecordingStudioAccessible.stub(:authorized?, true) do
+        RecordingStudioMcp.notify_inbox_changed(actor: FakeActor.new("person-2"))
+      end
 
       assert_nil watching.shift_pending(timeout: 0)
     end
@@ -164,6 +168,60 @@ class InboxWatchTest < Minitest::Test
     end
   end
 
+  def test_inbox_watch_uses_accessible_for_the_person_not_the_grant_owner
+    with_isolated_mcp_configuration do
+      RecordingStudioMcp.register_event("inbox changed")
+      person = FakeActor.new("person-1")
+      recording = FakeRecording.new("root-1", "Workspace")
+      grant = FakeGrant.new(
+        FakeClient.new("client-1"),
+        person,
+        recording,
+        nil,
+        ["rec-1"]
+      )
+      grant.define_singleton_method(:credential) { nil }
+      grant.define_singleton_method(:authorized?) { |**| false }
+
+      allowed = RecordingStudioAccessible.stub(:authorized?, lambda { |actor:, recording:, role:|
+        actor.equal?(person) && recording.equal?(grant.root_recording) && role == :view
+      }) do
+        RecordingStudioMcp::Inbox.actor_may_watch?(grant, person)
+      end
+
+      assert allowed
+    end
+  end
+
+  def test_grant_scoped_to_one_recording_refuses_inbox_watch_on_another
+    with_isolated_mcp_configuration do
+      RecordingStudioMcp.register_event("inbox changed")
+      person = FakeActor.new("person-1")
+      recording_a = FakeRecording.new("rec-a", "Page")
+      recording_b = FakeRecording.new("rec-b", "Page")
+      grant = FakeGrant.new(
+        FakeClient.new("client-1"),
+        person,
+        recording_b,
+        nil,
+        [recording_a.id]
+      )
+      grant.define_singleton_method(:credential) { Object.new }
+      grant.define_singleton_method(:in_scope?) { |recording, *| allowed_ids.include?(recording.id) }
+      grant.define_singleton_method(:authorized?) do |recording:, role:|
+        in_scope?(recording) && role == :view
+      end
+
+      allowed = RecordingStudioAccessible.stub(:authorized?, lambda { |actor:, recording:, role:|
+        actor.equal?(person) && recording.equal?(recording_b) && role == :view
+      }) do
+        RecordingStudioMcp::Inbox.actor_may_watch?(grant, person)
+      end
+
+      refute allowed
+    end
+  end
+
   def test_install_inbox_is_idempotent
     with_isolated_mcp_configuration do
       RecordingStudioMcp::Events.install_inbox!
@@ -181,7 +239,7 @@ class InboxWatchTest < Minitest::Test
       RecordingStudioMcp.configuration.events_enabled = true
       RecordingStudioMcp.register_event("inbox changed")
       RecordingStudioMcp.register_event("recording updated")
-      yield
+      RecordingStudioAccessible.stub(:authorized?, true, &)
     end
   end
 

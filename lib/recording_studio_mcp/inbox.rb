@@ -62,15 +62,21 @@ module RecordingStudioMcp
     end
 
     def watch_allowed?(access_grant, actor, recording)
-      if access_grant.respond_to?(:authorized?) && same_actor?(actor_for(access_grant), actor)
-        access_grant.authorized?(recording: recording, role: VIEW_ROLE)
-      elsif defined?(RecordingStudioAccessible)
-        RecordingStudioAccessible.authorized?(actor: actor, recording: recording, role: VIEW_ROLE)
-      else
-        false
-      end
+      return false unless defined?(RecordingStudioAccessible)
+      return false unless RecordingStudioAccessible.authorized?(actor: actor, recording: recording, role: VIEW_ROLE)
+      return true unless grant_scope_applies?(access_grant)
+
+      access_grant.authorized?(recording: recording, role: VIEW_ROLE)
     end
     private_class_method :watch_allowed?
+
+    def grant_scope_applies?(access_grant)
+      return false unless access_grant.respond_to?(:authorized?)
+      return false if access_grant.respond_to?(:credential) && access_grant.credential.nil?
+
+      true
+    end
+    private_class_method :grant_scope_applies?
 
     def recording_for(access_grant)
       return unless access_grant

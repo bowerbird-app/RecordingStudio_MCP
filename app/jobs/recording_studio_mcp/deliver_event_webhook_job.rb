@@ -9,18 +9,18 @@ module RecordingStudioMcp
     def perform(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
       subscription = EventSubscription.find_by(id: subscription_id)
       actor = inbox_actor(actor_type, actor_id)
-      return unless allowed?(subscription, recording_id, actor)
+      reason = WebhookDispatch.delivery_skip_reason(
+        subscription: subscription, recording_id: recording_id, actor: actor
+      )
+      if reason
+        WebhookDispatch.skip!(subscription, reason)
+        return
+      end
 
       deliver(subscription, recording_id, event_id)
     end
 
     private
-
-    def allowed?(subscription, recording_id, actor)
-      WebhookDispatch.delivery_allowed?(
-        subscription: subscription, recording_id: recording_id, actor: actor
-      )
-    end
 
     def deliver(subscription, recording_id, event_id)
       body = WebhookDispatch.body_for(

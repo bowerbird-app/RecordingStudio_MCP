@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "base64"
+require "logger"
 require "net/http"
 
 class WebhookDeliveryTest < Minitest::Test
@@ -43,6 +44,46 @@ class WebhookDeliveryTest < Minitest::Test
       status: "active",
       failure_count: 0
     )
+  end
+
+  def test_missing_subscription_logs_and_does_not_post
+    posted = false
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::CallbackHttp.stub(:post, ->(*) { posted = true }) do
+        RecordingStudioMcp::WebhookDelivery.call(
+          subscription: nil,
+          body: "{}",
+          event_id: "evt_missing"
+        )
+      end
+    end
+
+    refute posted
+    assert_includes log.string, "subscription missing"
+  end
+
+  def test_inactive_subscription_logs_without_recording_failure
+    @subscription.status = "inactive"
+    posted = false
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::CallbackHttp.stub(:post, ->(*) { posted = true }) do
+        RecordingStudioMcp::WebhookDelivery.call(
+          subscription: @subscription,
+          body: "{}",
+          event_id: "evt_inactive"
+        )
+      end
+    end
+
+    refute posted
+    assert_equal 0, @subscription.failure_count.to_i
+    assert_nil @subscription.last_error
+    assert_equal "inactive", @subscription.status
+    assert_includes log.string, "inactive"
   end
 
   def test_deactivates_on_410

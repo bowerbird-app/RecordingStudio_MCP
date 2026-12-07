@@ -7,6 +7,7 @@ module RecordingStudioMcp
 
     ACTIVE = "active"
     INACTIVE = "inactive"
+    EXPIRED = "expired"
     FAILURE_LIMIT = 5
 
     encrypts :callback_secret
@@ -20,8 +21,23 @@ module RecordingStudioMcp
       false
     end
 
+    def self.expire_past_ttl!
+      return 0 unless table_available?
+
+      where(status: ACTIVE).where("expires_at <= ?", Time.current)
+                           .update_all(status: EXPIRED, last_error: "expired", updated_at: Time.current)
+    end
+
     def active?
       status == ACTIVE && expires_at.present? && expires_at > Time.current
+    end
+
+    def past_ttl?
+      expires_at.present? && expires_at <= Time.current
+    end
+
+    def expire!(message: "expired")
+      update!(status: EXPIRED, last_error: message.to_s.truncate(255))
     end
 
     def matches_recording?(recording)

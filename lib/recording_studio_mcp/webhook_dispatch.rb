@@ -38,6 +38,7 @@ module RecordingStudioMcp
     end
 
     def subscriptions_for(event_name)
+      EventSubscription.expire_past_ttl!
       EventSubscription.active.where(event_name: event_name)
     end
 
@@ -81,18 +82,24 @@ module RecordingStudioMcp
     end
 
     def body_for(subscription:, event_id:, recording_id: nil)
-      return if subscription.nil? || event_id.blank?
+      return if subscription.nil?
+
+      if event_id.blank?
+        skip!(subscription, "payload missing")
+        return
+      end
 
       body = if Inbox.webhook_event?(subscription.event_name)
                serialized_inbox_body(name: subscription.event_name, event_id: event_id)
+             elsif recording_id.blank?
+               skip!(subscription, "recording missing")
+               return
              else
-               return if recording_id.blank?
-
                serialized_body(name: subscription.event_name, recording_id: recording_id, event_id: event_id)
              end
       return body if body.bytesize <= MAX_BODY_BYTES
 
-      subscription.record_failure!(message: "payload exceeds 256 KiB")
+      skip!(subscription, "payload exceeds 256 KiB")
       nil
     end
 
@@ -126,17 +133,41 @@ module RecordingStudioMcp
     private_class_method :serialized_inbox_body
 
     def delivery_allowed?(subscription:, recording_id: nil, actor: nil)
-      return false if subscription.nil? || !subscription.active?
+      delivery_skip_reason(subscription: subscription, recording_id: recording_id, actor: actor).nil?
+    end
+
+    def delivery_skip_reason(subscription:, recording_id: nil, actor: nil)
+      return "subscription missing" if subscription.nil?
+      return "expired" if subscription.respond_to?(:past_ttl?) && subscription.past_ttl?
+      return "inactive" unless subscription.active?
 
       if subscription.respond_to?(:event_name) && Inbox.webhook_event?(subscription.event_name)
-        inbox_delivery_allowed?(subscription, actor)
+        inbox_skip_reason(subscription, actor)
+      elsif recording_id.blank?
+        "recording missing"
+      elsif still_accessible?(subscription, RECORDING_REF.new(recording_id))
+        nil
       else
-        return false if recording_id.blank?
-        return false unless still_accessible?(subscription, RECORDING_REF.new(recording_id))
-
-        true
+        "not allowed"
       end
     end
+
+    def skip!(subscription, reason)
+      log_skip(subscription, reason)
+      return if subscription.nil?
+      return if ["inactive", "subscription missing"].include?(reason)
+      return subscription.expire!(message: reason) if reason == "expired" && subscription.respond_to?(:expire!)
+
+      subscription.record_failure!(message: reason) if subscription.respond_to?(:record_failure!)
+    end
+
+    def log_skip(subscription, reason)
+      return unless defined?(Rails) && Rails.respond_to?(:logger) && Rails.logger
+
+      id = subscription.respond_to?(:id) ? subscription.id : nil
+      Rails.logger.info("[RecordingStudioMcp::WebhookDispatch] skipped delivery subscription=#{id} reason=#{reason}")
+    end
+    private_class_method :log_skip
 
     def still_accessible?(subscription, recording)
       grant = access_grant_for(subscription)
@@ -180,17 +211,18 @@ module RecordingStudioMcp
     end
     private_class_method :inbox_actor_match?
 
-    def inbox_delivery_allowed?(subscription, actor)
-      return false if actor.nil?
-      return false unless inbox_actor_match?(subscription, actor)
+    def inbox_skip_reason(subscription, actor)
+      return "inbox actor missing" if actor.nil?
+      return "inbox actor mismatch" unless inbox_actor_match?(subscription, actor)
 
       grant = access_grant_for(subscription)
-      return false if grant.nil?
-      return false unless live_grant?(grant)
+      return "grant missing" if grant.nil?
+      return "grant gone" unless live_grant?(grant)
+      return if Inbox.actor_may_watch?(grant, actor)
 
-      Inbox.actor_may_watch?(grant, actor)
+      "not allowed"
     end
-    private_class_method :inbox_delivery_allowed?
+    private_class_method :inbox_skip_reason
 
     def subscription_actor(subscription)
       args = (subscription.arguments || {}).stringify_keys
