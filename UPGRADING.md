@@ -4,9 +4,9 @@
 
 Previous version is `0.54.9`. No MCP migration.
 
-Named grant and revoke tools on the connected root type (`grant_access_to_workspace` / `revoke_access_to_workspace` on featured_in) leave `id` optional. Omit `id` to use the connection's workspace. Pass a child of that workspace (an Identity recording, or any descendant) and MCP resolves it to that root. An id outside the connected workspace is still `Resource was not found in this API scope`. Grant and revoke on other types still require `id`. HTTP member routes still require `id`.
+Named grant and revoke tools on the connected root type (`grant_access_to_workspace` / `revoke_access_to_workspace` on featured_in) leave `id` optional when this connection's grant sits on that root. Omit `id` to use the connection's workspace. Pass a child of that workspace and MCP resolves it to that root. An explicit id that is not that root or a descendant is `Resource was not found in this API scope`. Generic `capability_action { type: Workspace, action: grant_access }` still requires `id`. Grant and revoke on other types, and a Folder-anchored token's `grant_access_to_folder` / `revoke_access_to_folder`, still require `id`. HTTP member routes still require `id`.
 
-When an id in this grant points at a different type that is also on this API, and there is no sibling tool for that type, the tool error says to use that item's `root_id`. It no longer says `content_id`.
+A type-mismatch tool error on those named workspace grant/revoke tools says to use that item's `root_id`. Every other tool still says `content_id`.
 
 ## 0.54.9
 
@@ -194,7 +194,7 @@ An unknown capability action lists registered MCP tool names. A contract failure
 
 A database deadlock, lock wait timeout, or lock-timeout cancel returns `Another change to this item is in progress. Try again.` The log line is still the exception class only.
 
-When an id in this grant points at a different type that is also on this API, the tool error names that type and says to use the item's `root_id`. A type outside this API stays `Resource was not found in this API scope`.
+When an id in this grant points at a different type that is also on this API, the tool error names that type and says to use the item's `content_id`. A type outside this API stays `Resource was not found in this API scope`.
 
 ## 0.47.0
 

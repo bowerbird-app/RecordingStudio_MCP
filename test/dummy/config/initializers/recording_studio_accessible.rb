@@ -7,6 +7,11 @@ RecordingStudioAccessible.configure do |config|
     "RecordingStudioOauth::OauthAuthorization"
   ]
 
+  # Required for Accessible GrantAccess/RevokeAccess. The dummy grants among its users.
+  config.access_management_actor_scope = lambda do |_controller|
+    User.order(:email)
+  end
+
   # Site screens resolve only when this kept root is the access recording.
   config.admin_root_resolver = lambda do |context: nil|
     admin_root = AdminRoot.find_by(name: "Admin")

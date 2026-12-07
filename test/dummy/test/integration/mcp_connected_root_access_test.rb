@@ -17,13 +17,10 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
     @viewer = create_user(email: "viewer-#{SecureRandom.hex(4)}@example.com")
     @pkce = pkce_pair
     @oauth_client, = create_oauth_client(name: "MCP connected root #{SecureRandom.hex(4)}")
-    @seen = nil
     register_access_tools
-    register_workspace_access_handlers
   end
 
   teardown do
-    clear_workspace_access_handlers
     Current.actor = nil if defined?(Current)
   end
 
@@ -39,13 +36,37 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
 
     granted = post_tool(token, "grant_access_to_workspace", role: "view", actor_id: @viewer.id.to_s, actor_type: "User")
     refute granted.dig("result", "isError"), granted.to_json
-    assert_equal @root_recording.id, granted.dig("result", "structuredContent", "id")
-    assert_equal @root_recording.id, @seen.id
+    assert_equal @root_recording.id, granted.dig("result", "structuredContent", "source_recording", "id")
+    assert_equal "view", RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording).to_s
 
     revoked = post_tool(token, "revoke_access_to_workspace", actor_id: @viewer.id.to_s, actor_type: "User")
     refute revoked.dig("result", "isError"), revoked.to_json
-    assert_equal @root_recording.id, revoked.dig("result", "structuredContent", "id")
-    assert_equal @root_recording.id, @seen.id
+    assert_nil RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording)
+  end
+
+  test "an omit-id grant with a view connection is refused" do
+    view_user = create_user(email: "view-conn-#{SecureRandom.hex(4)}@example.com")
+    view_access = grant_view_on_workspace(view_user)
+    token = issue_delegated_token(access_recording: view_access, role: "view")
+
+    granted = post_tool(token, "grant_access_to_workspace", role: "view", actor_id: @viewer.id.to_s, actor_type: "User")
+
+    assert_equal true, granted.dig("result", "isError")
+    assert_equal mcp_tool_error_text(RecordingStudioApi::AuthorizationError.for_required_role(:admin)),
+                 granted.dig("result", "content", 0, "text")
+    assert_nil RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording)
+  end
+
+  test "an omit-id grant with an admin connection grants through Accessible" do
+    token = issue_delegated_token
+
+    granted = post_tool(token, "grant_access_to_workspace", role: "view", actor_id: @viewer.id.to_s, actor_type: "User")
+
+    refute granted.dig("result", "isError"), granted.to_json
+    assert_equal false, granted.dig("result", "structuredContent", "invited")
+    assert_equal "view", granted.dig("result", "structuredContent", "role")
+    assert_equal @viewer.id, granted.dig("result", "structuredContent", "actor", "id")
+    assert_equal "view", RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording).to_s
   end
 
   test "grant and revoke resolve a child id to the connected workspace" do
@@ -59,8 +80,8 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
       actor_type: "User"
     )
     refute granted.dig("result", "isError"), granted.to_json
-    assert_equal @root_recording.id, granted.dig("result", "structuredContent", "id")
-    assert_equal @root_recording.id, @seen.id
+    assert_equal @root_recording.id, granted.dig("result", "structuredContent", "source_recording", "id")
+    assert_equal "view", RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording).to_s
 
     revoked = post_tool(
       token,
@@ -70,8 +91,7 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
       actor_type: "User"
     )
     refute revoked.dig("result", "isError"), revoked.to_json
-    assert_equal @root_recording.id, revoked.dig("result", "structuredContent", "id")
-    assert_equal @root_recording.id, @seen.id
+    assert_nil RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording)
   end
 
   test "grant and revoke still refuse an id outside the workspace" do
@@ -98,10 +118,31 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
                  grant.dig("result", "content", 0, "text")
     assert_equal mcp_tool_error_text("Resource was not found in this API scope"),
                  revoke.dig("result", "content", 0, "text")
+    assert_nil RecordingStudioAccessible.role_for(actor: @viewer, recording: @root_recording)
   end
 
   test "folder grant and revoke still require id" do
     token = issue_delegated_token
+    grant = post_tool(token, "grant_access_to_folder", role: "view", actor_id: @viewer.id.to_s, actor_type: "User")
+    revoke = post_tool(token, "revoke_access_to_folder", actor_id: @viewer.id.to_s, actor_type: "User")
+
+    assert_equal true, grant.dig("result", "isError")
+    assert_equal true, revoke.dig("result", "isError")
+    assert_includes grant.dig("result", "content", 0, "text"), "id is required"
+    assert_includes revoke.dig("result", "content", 0, "text"), "id is required"
+  end
+
+  test "a folder-anchored token keeps id required on folder grant and revoke" do
+    folder = record_child(Folder.create!(name: "Anchored #{SecureRandom.hex(4)}"), parent: @root_recording)
+    folder_access = RecordingStudioAccessible.grant_access(
+      recording: folder,
+      actor: @user,
+      role: :admin,
+      manager_actor: @user
+    )
+    raise folder_access.error unless folder_access.success?
+
+    token = issue_delegated_token(access_recording: folder_access.value)
     grant = post_tool(token, "grant_access_to_folder", role: "view", actor_id: @viewer.id.to_s, actor_type: "User")
     revoke = post_tool(token, "revoke_access_to_folder", actor_id: @viewer.id.to_s, actor_type: "User")
 
@@ -134,19 +175,16 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
     rebuild_mcp_server(:public, extra: names.keys)
   end
 
-  def register_workspace_access_handlers
-    handler = lambda { |context|
-      @seen = context.recording
-      { json: { id: context.recording&.id } }
-    }
-    %i[grant_access revoke_access].each do |action|
-      RecordingStudioApi.register_resource_handler("Workspace", action, handler: handler)
-    end
-  end
+  def grant_view_on_workspace(actor)
+    result = RecordingStudioAccessible.grant_access(
+      recording: @root_recording,
+      actor: actor,
+      role: :view,
+      manager_actor: @user
+    )
+    raise result.error unless result.success?
 
-  def clear_workspace_access_handlers
-    store = RecordingStudioApi.configuration.fetch_api(:public).resource_handler_registry.instance_variable_get(:@handlers)
-    %i[grant_access revoke_access].each { |action| store&.delete(["Workspace", action.to_s]) }
+    result.value
   end
 
   def listed_schema(token, name)
@@ -182,12 +220,12 @@ class McpConnectedRootAccessTest < ActionDispatch::IntegrationTest
     { "Content-Type" => "application/json", "Accept" => "application/json" }
   end
 
-  def issue_delegated_token
+  def issue_delegated_token(user: @user, access_recording: @access_recording, role: "admin")
     approved = approve_delegated_oauth(
       oauth_client: @oauth_client,
-      user: @user,
-      access_recording: @access_recording,
-      role: "admin",
+      user: user,
+      access_recording: access_recording,
+      role: role,
       pkce: @pkce
     )
     post "/recording_studio_api/oauth/token", params: {

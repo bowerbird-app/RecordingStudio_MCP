@@ -8,7 +8,7 @@ module RecordingStudioMcp
       named_tool = type_name.present?
       recordable_type = named_recordable_type(type_name) || catalog.resolve_type!(args["type"])
       action = enabled_capability_action!(recordable_type, args["action"].to_s)
-      apply_connected_root_access_id!(recordable_type, action, args)
+      apply_connected_root_access_id!(recordable_type, action, args, named_tool: named_tool)
       lookup = capability_lookup(recordable_type, action)
       if custom_capability?(lookup, action)
         call_capability_handler(lookup.handler, args, action, recordable_type, named_tool: named_tool)
@@ -26,7 +26,9 @@ module RecordingStudioMcp
       raise RecordingStudioApi::NotFoundError, catalog.unknown_type_message(name)
     end
 
-    def apply_connected_root_access_id!(recordable_type, action, args)
+    def apply_connected_root_access_id!(recordable_type, action, args, named_tool:)
+      return unless named_tool
+
       workspace = connected_root_access_workspace(recordable_type, action)
       return unless workspace
 
@@ -37,16 +39,19 @@ module RecordingStudioMcp
       return unless ConnectedRoot.optional_id?(access_grant, recordable_type, action.name)
 
       workspace = ConnectedRoot.recording(access_grant)
-      workspace if workspace.respond_to?(:id)
+      workspace if GrantPrimeSnapshot.id_of(workspace)
     end
 
     def resolved_connected_root_id(workspace, id)
-      return workspace.id.to_s if id.blank? || ConnectedRoot.descendant?(
-        scoped_recordings(false).find_by(id: id),
-        workspace
-      )
+      workspace_id = GrantPrimeSnapshot.id_of(workspace).to_s
+      return workspace_id if id.blank?
 
-      id.to_s
+      recording = scoped_recordings(false).find_by(id: id)
+      unless recording && RecordingStudio::Relationships.same_root?(recording, workspace)
+        raise RecordingStudioApi::NotFoundError, HANDLER_SCOPE_MISS
+      end
+
+      workspace_id
     end
 
     def capability_lookup(recordable_type, action)
@@ -69,7 +74,7 @@ module RecordingStudioMcp
     end
 
     def run_capability_action(recordable_type, args, action, handler: nil, named_tool: false)
-      recording = load_recording(recordable_type, args["id"])
+      recording = load_recording(recordable_type, args["id"], action_name: action.name)
       authorize_capability!(recording, action)
       context = action_context(recording, args, action, recordable_type: recordable_type, named_tool: named_tool)
       result = replay_creating_action(action, recordable_type, context) do

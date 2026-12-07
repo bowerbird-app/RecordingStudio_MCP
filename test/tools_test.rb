@@ -410,7 +410,9 @@ class ToolsTest < Minitest::Test
       workspace = Struct.new(:id, :recordable_type).new("ws-1", "Workspace")
       grant = role_grant(:admin)
       grant.root_recording = workspace
-      tools = RecordingStudioMcp::Tools.definitions(access_grant: grant).index_by { |tool| tool[:name] }
+      tools = RecordingStudio.stub(:root_recording?, true) do
+        RecordingStudioMcp::Tools.definitions(access_grant: grant).index_by { |tool| tool[:name] }
+      end
 
       workspace_grant = tools.fetch(names[:grant]).fetch(:inputSchema)
       workspace_revoke = tools.fetch(names[:revoke]).fetch(:inputSchema)
@@ -425,6 +427,35 @@ class ToolsTest < Minitest::Test
       assert_includes list_access.fetch(:required), "id"
       assert_includes folder_grant.fetch(:required), "id"
       assert_includes folder_revoke.fetch(:required), "id"
+    end
+  end
+
+  def test_folder_anchored_grant_and_revoke_keep_id_required
+    with_isolated_api_configuration do
+      RecordingStudioApi.register_capability_action(
+        :grant_access,
+        capability: :accessible,
+        handler: ->(_context) { { json: { ok: true } } }
+      )
+      register_tree_type("Folder", capability_actions: %i[grant_access])
+      RecordingStudioMcp.register_tool(
+        name: "grant_access_to_folder",
+        type: "Folder",
+        action: :grant_access,
+        title: "Grant access to folder",
+        description: "Grant access on a folder.",
+        input: {},
+        output: "ok"
+      )
+      ensure_tree_server(:public, extra_tools: %w[grant_access_to_folder])
+      folder = Struct.new(:id, :recordable_type).new("folder-1", "Folder")
+      grant = role_grant(:admin)
+      grant.root_recording = folder
+      tools = RecordingStudio.stub(:root_recording?, false) do
+        RecordingStudioMcp::Tools.definitions(access_grant: grant).index_by { |tool| tool[:name] }
+      end
+
+      assert_includes tools.fetch("grant_access_to_folder").fetch(:inputSchema).fetch(:required), "id"
     end
   end
 

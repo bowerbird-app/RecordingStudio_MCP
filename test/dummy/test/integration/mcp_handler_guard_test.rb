@@ -106,7 +106,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
       view,
       "capability_action",
       capability_arguments(@folder.id),
-      "Resource type does not match Page. This id is a Folder. Use that item's root_id."
+      "Resource type does not match Page. This id is a Folder. Use that item's content_id."
     )
     [@foreign.id, @trashed.id, nil, ""].each do |id|
       assert_tool_miss(edit, "capability_action", capability_arguments(id))
@@ -115,7 +115,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
       edit,
       "capability_action",
       capability_arguments(@folder.id),
-      "Resource type does not match Page. This id is a Folder. Use that item's root_id."
+      "Resource type does not match Page. This id is a Folder. Use that item's content_id."
     )
     refute @called
 
