@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Named grant and revoke tools on the connected root type (`grant_access_to_workspace` / `revoke_access_to_workspace`) leave `id` optional when the connection grant sits on that root. A missing `id` uses the connection workspace. A child id under that workspace resolves to the root. An explicit id that is not that root or a descendant is not found. Generic `capability_action` grant/revoke, list/update access, show/update/delete, and Folder-anchored grant/revoke still require `id`. The HTTP API is unchanged.
-- A type-mismatch tool error on those named workspace grant/revoke tools says to use that item's `root_id`. Every other tool still says `content_id`.
+- A type-mismatch tool error on those named workspace grant/revoke tools says to use that item's `root_id`. Generic `capability_action` grant/revoke, and every other tool, still says `content_id`.
 
 ### Upgrade notes
 - Bump to `0.54.10`. Previous version is `0.54.9`. No MCP migration. See [UPGRADING.md](UPGRADING.md).

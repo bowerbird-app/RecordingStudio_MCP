@@ -28,9 +28,19 @@ module RecordingStudioMcp
     end
 
     def type_mismatch_id_word(recordable_type, action_name)
-      return "root_id" if ConnectedRoot.optional_id?(access_grant, recordable_type, action_name)
+      return "root_id" if named_connected_root_access_tool?(recordable_type, action_name)
 
       "content_id"
+    end
+
+    # Same named-tool gate as apply_connected_root_access_id!: generic
+    # capability_action stays content_id even when optional_id? is true.
+    def named_connected_root_access_tool?(recordable_type, action_name)
+      named_tool_call? && ConnectedRoot.optional_id?(access_grant, recordable_type, action_name)
+    end
+
+    def named_tool_call?
+      @tool_name.present? && !surface.tree_tool?(@tool_name)
     end
 
     def scoped_recordings(include_trashed)

@@ -1391,6 +1391,29 @@ class DispatcherTest < Minitest::Test
     end
   end
 
+  def test_generic_capability_action_grant_type_mismatch_says_content_id
+    with_connected_root_access_tools do |_names, workspace, captured|
+      page = FakeRecording.new("page-1", "Page", workspace.id)
+      @grant.accessible_recordings = RecordingsRelation.new([workspace, page])
+
+      grant = dispatch(
+        "capability_action",
+        { "type" => "Workspace", "action" => "grant_access", "id" => page.id }
+      )
+      revoke = dispatch(
+        "capability_action",
+        { "type" => "Workspace", "action" => "revoke_access", "id" => page.id }
+      )
+
+      [grant, revoke].each do |result|
+        assert result[:isError], result.dig(:content, 0, :text)
+        assert_includes result.dig(:content, 0, :text), "content_id"
+        refute_includes result.dig(:content, 0, :text), "root_id"
+      end
+      assert_nil captured[:recording]
+    end
+  end
+
   def test_connected_root_grant_refuses_an_in_scope_id_from_another_root
     with_connected_root_access_tools do |names, workspace, captured|
       outsider = FakeRecording.new("page-2", "Page", "other-root")
