@@ -108,7 +108,7 @@ Accessible recordings are MCP resources at `recording://{id}`. `resources/list`,
 
 A saved change (`record!`, `revise`, `log_event!`) on a subscribed recording is delivered **after commit**. Live SSE connections stay in the web process. Listeners share one Accessible scope check for that dispatch when each grant has already built its scope and the whole prime-time snapshot matches, including the parent recording, role, owner, and whether that snapshot is revoked or trashed. A grant that has not built its scope is checked on its own. A trashed or revoked snapshot is refused and is not reused. The next save checks again. The listening stream's own writer drains the queue. A slow or dead subscriber is dropped (bounded queue + write timeout). The save request does not write sockets.
 
-Webhook subscriptions are enqueued on that save. The job arguments are the subscription id, the recording id, and the event id. The request does not build the JSON body. `DeliverEventWebhookJob` loads the subscription and the grant again, runs the same Accessible scope, and only then builds the body and posts. Delivery is at-least-once. A retried job posts again with the same webhook-id, and the access check runs again on that attempt. A missing subscription, a revoked grant, or a trashed grant is not delivered.
+Webhook subscriptions are enqueued on that save. The job arguments are the subscription id, the recording id (or inbox actor type and id), and the event id. The request does not build the JSON body. `DeliverEventWebhookJob` loads the subscription and the grant again, then checks the same Accessible rules used at subscribe. Inbox watches check the connected person through Accessible, not the OAuth app owner on the rebuilt grant. Only then does it build the body and post. Delivery is at-least-once. A retried job posts again with the same webhook-id, and the check runs again on that attempt. A skipped delivery logs a reason and records `last_error` (and a failure count, except TTL expiry). A missing subscription, a revoked or trashed grant, or a person who can no longer watch is not posted. A row past `expires_at` is marked `expired` instead of left `active`.
 
 Subscriptions are process-local. On Postgres, MCP fans out `LISTEN`/`NOTIFY` with the event name and recording id. Each process re-checks access for its local subscribers, once per access grant. Other databases stay in-process: a save on worker B does not reach a subscriber on worker A.
 
@@ -442,4 +442,4 @@ Dummy credentials (`test/dummy/config/credentials.yml.enc`) are encrypted with t
 
 ## Version
 
-0.54.7
+0.54.8

@@ -56,19 +56,15 @@ module RecordingStudioMcp
       recording = recording_for(access_grant)
       return false if actor.nil? || recording.nil?
 
-      watch_allowed?(access_grant, actor, recording)
+      watch_allowed?(actor, recording)
     rescue StandardError
       false
     end
 
-    def watch_allowed?(access_grant, actor, recording)
-      if access_grant.respond_to?(:authorized?) && same_actor?(actor_for(access_grant), actor)
-        access_grant.authorized?(recording: recording, role: VIEW_ROLE)
-      elsif defined?(RecordingStudioAccessible)
-        RecordingStudioAccessible.authorized?(actor: actor, recording: recording, role: VIEW_ROLE)
-      else
-        false
-      end
+    def watch_allowed?(actor, recording)
+      return false unless defined?(RecordingStudioAccessible)
+
+      RecordingStudioAccessible.authorized?(actor: actor, recording: recording, role: VIEW_ROLE)
     end
     private_class_method :watch_allowed?
 

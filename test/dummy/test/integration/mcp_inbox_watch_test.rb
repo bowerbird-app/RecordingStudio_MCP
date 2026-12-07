@@ -82,6 +82,62 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     refute delivery.body["data"].key?("recording_id")
   end
 
+  test "inbox.changed still posts when the rebuilt grant owner check refuses" do
+    token = issue_delegated_token(role: "edit")
+    headers = json_headers.merge(
+      "Authorization" => "Bearer #{token}",
+      "MCP-Protocol-Version" => "2026-07-28"
+    )
+    created = subscribe_inbox(headers)
+    subscription = RecordingStudioMcp::EventSubscription.find(created["id"])
+    RecordingStudioApi::AccessGrant.class_eval do
+      alias_method :authorized_without_inbox_skip_test, :authorized?
+      def authorized?(**)
+        false
+      end
+    end
+
+    stub_local_callback do
+      assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      end
+    end
+
+    delivery = Dummy::McpEventInbox.deliveries.last
+    assert delivery, "expected a signed inbox.changed POST"
+    assert delivery.verified
+    assert_equal "inbox.changed", delivery.body["name"]
+    assert RecordingStudioMcp::WebhookDispatch.delivery_allowed?(
+      subscription: subscription.reload, actor: @user
+    )
+  ensure
+    restore_access_grant_authorized!
+  end
+
+  test "a subscription past its ttl is marked expired instead of left active" do
+    subscription = RecordingStudioMcp::EventSubscription.create!(
+      id: "sub_#{SecureRandom.hex(12)}",
+      owner_principal_id: @oauth_client.id.to_s,
+      access_recording_id: @access_recording.id,
+      event_name: "inbox.changed",
+      arguments: { "actor_type" => "User", "actor_id" => @user.id.to_s },
+      callback_url: @url,
+      callback_secret: @secret,
+      status: "active",
+      expires_at: 1.hour.ago
+    )
+
+    RecordingStudioMcp::DeliverEventWebhookJob.perform_now(
+      subscription_id: subscription.id,
+      event_id: "evt_expired"
+    )
+
+    subscription.reload
+    assert_equal RecordingStudioMcp::EventSubscription::EXPIRED, subscription.status
+    assert_equal "expired", subscription.last_error
+    assert_equal 0, subscription.failure_count
+  end
+
   test "another person's inbox signal does not deliver" do
     token = issue_delegated_token
     headers = json_headers.merge(
@@ -245,6 +301,15 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
 
   def issue_delegated_token(role: "view")
     issue_token(user: @user, oauth_client: @oauth_client, access_recording: @access_recording, role: role)
+  end
+
+  def restore_access_grant_authorized!
+    return unless RecordingStudioApi::AccessGrant.method_defined?(:authorized_without_inbox_skip_test)
+
+    RecordingStudioApi::AccessGrant.class_eval do
+      alias_method :authorized?, :authorized_without_inbox_skip_test
+      remove_method :authorized_without_inbox_skip_test
+    end
   end
 
   def issue_token(user:, oauth_client:, access_recording:, role: "view")

@@ -9,10 +9,13 @@ module RecordingStudioMcp
     module_function
 
     def call(subscription:, body:, event_id:)
-      return if subscription.nil? || !subscription.active?
+      if subscription.nil? || !subscription.active?
+        WebhookDispatch.skip!(subscription, subscription.nil? ? "subscription missing" : "inactive")
+        return
+      end
 
       if body.bytesize > WebhookDispatch::MAX_BODY_BYTES
-        subscription.record_failure!(message: "payload exceeds 256 KiB")
+        WebhookDispatch.skip!(subscription, "payload exceeds 256 KiB")
         return
       end
 

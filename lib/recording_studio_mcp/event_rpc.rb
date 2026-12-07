@@ -194,6 +194,7 @@ module RecordingStudioMcp
     private_class_method :duration_seconds
 
     def at_cap?(principal_id)
+      records.expire_past_ttl! if records.respond_to?(:expire_past_ttl!)
       cap = RecordingStudioMcp.configuration.event_subscriptions_per_principal.to_i
       records.where(owner_principal_id: principal_id, status: "active").count >= cap
     end

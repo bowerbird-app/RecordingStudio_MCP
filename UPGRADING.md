@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.8
+
+Previous version is `0.54.7`. No MCP migration.
+
+`inbox.changed` webhook jobs authorize the connected person through Accessible. They do not use `AccessGrant#authorized?` on a grant rebuilt without the request credential. An editor who can watch is posted. A skip logs a reason and writes `last_error`. A row past `expires_at` is stored as `expired`, not left `active`. Callback secrets are not logged.
+
 ## 0.54.7
 
 Previous version is `0.54.6`. No MCP migration.

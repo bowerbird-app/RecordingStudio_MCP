@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.8] - 2026-12-07
+
+### Fixed
+- `inbox.changed` webhook delivery checks the connected person through Accessible. A rebuilt job grant no longer uses `AccessGrant#authorized?`, which follows the OAuth app owner when `credential` is nil, so an editor who can watch was skipped with no POST.
+- A skipped webhook delivery logs a reason and records `last_error` (and a failure, except TTL expiry). It does not return silently. Logs do not include callback secrets.
+- A subscription past `expires_at` is marked `expired` instead of left `active`.
+
+### Upgrade notes
+- Bump to `0.54.8`. Previous version is `0.54.7`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.7] - 2026-12-06
 
 ### Fixed
@@ -1561,7 +1571,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...HEAD
+[0.54.8]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...v0.54.8
 [0.54.7]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...v0.54.7
 [0.54.6]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...v0.54.6
 [0.54.5]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.4...v0.54.5
