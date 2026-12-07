@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP tool errors (`isError: true`) no longer put extra keys such as `details` or `code` on `structuredContent`. Strict clients require `structuredContent` to match that tool's `outputSchema`. The friendly text stays on `content`. `structuredContent` is omitted on the error path.
 
 ### Changed
-- The support-ticket sentence is skipped when the called tool is itself a support-ticket tool (name or registered title, description, or output mentions a support ticket).
+- The support-ticket sentence is skipped when the called tool name (or `register_tool` `name`) matches a support ticket. Title, description, and output are not used for that check.
 - `ErrorText.with_support_ticket` adds a period when the original message has no ending punctuation (`id is required. Send a support ticket about this problem?`).
 - Unknown tools return a short message and a closest-match suggestion from the caller's allowed tools (`Unknown tool publish_presskit. Did you mean publish_press_kit?`). There is no full allowed-tool list. A name with no close match is only `Unknown tool {name}.`
 

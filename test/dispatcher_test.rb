@@ -1570,6 +1570,35 @@ class DispatcherTest < Minitest::Test
     end
   end
 
+  def test_a_tool_whose_description_mentions_support_tickets_still_gets_the_prompt
+    with_isolated_api_configuration do
+      RecordingStudioApi.register_endpoint(
+        :file_issue,
+        http_verb: :post,
+        path: "issues",
+        handler: lambda { |_context|
+          raise RecordingStudioApi::InvalidActionInputError, "subject is required"
+        }
+      )
+      RecordingStudioMcp.register_tool(
+        name: "file_issue",
+        endpoint: :file_issue,
+        title: "File an issue",
+        description: "If this fails, open a support ticket.",
+        input: {},
+        output: "the support ticket"
+      )
+      RecordingStudioMcp.register_server(:public, api: :public) { include_tools :file_issue }
+
+      result = dispatch("file_issue", {})
+      text = result.dig(:content, 0, :text)
+
+      assert result[:isError]
+      assert_equal mcp_tool_error_text("subject is required"), text
+      assert_includes text, RecordingStudioMcp::ErrorText::SENTENCE
+    end
+  end
+
   def test_validation_error_structured_content_matches_the_tool_output_schema
     RecordingStudioMcp::Catalog.stub(:for, @catalog) do
       result = dispatch("read_skill", {})

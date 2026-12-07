@@ -18,11 +18,7 @@ module RecordingStudioMcp
     end
 
     def support_ticket_tool?(name, registration = nil)
-      haystack = [name]
-      if registration
-        haystack.push(registration.name, registration.title, registration.description, registration.output)
-      end
-      haystack.compact.any? { |part| part.to_s.match?(TOOL_COPY) }
+      [name, registration&.name].compact.any? { |part| part.to_s.match?(TOOL_COPY) }
     end
   end
 end

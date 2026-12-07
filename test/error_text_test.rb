@@ -28,18 +28,21 @@ class ErrorTextTest < Minitest::Test
     assert_equal "Boom. #{SENTENCE}", RecordingStudioMcp::ErrorText.with_support_ticket(spaced)
   end
 
-  def test_identifies_support_ticket_tools_from_name_or_copy
-    named = Registration.new(name: "open_help", title: "Open", description: "Open help.", output: "ok")
+  def test_identifies_support_ticket_tools_from_name_only
     copy = Registration.new(
       name: "file_issue",
       title: "File a support ticket",
-      description: "Open a ticket.",
-      output: "the ticket"
+      description: "If this fails, open a support ticket.",
+      output: "the support ticket"
     )
 
     assert RecordingStudioMcp::ErrorText.support_ticket_tool?("open_support_ticket")
     assert RecordingStudioMcp::ErrorText.support_ticket_tool?("list_support_tickets")
-    assert RecordingStudioMcp::ErrorText.support_ticket_tool?("file_issue", copy)
-    refute RecordingStudioMcp::ErrorText.support_ticket_tool?("show", named)
+    assert RecordingStudioMcp::ErrorText.support_ticket_tool?(
+      "show_page",
+      Registration.new(name: "open_support_ticket", title: "Show", description: "Show.", output: "ok")
+    )
+    refute RecordingStudioMcp::ErrorText.support_ticket_tool?("file_issue", copy)
+    refute RecordingStudioMcp::ErrorText.support_ticket_tool?("show")
   end
 end
