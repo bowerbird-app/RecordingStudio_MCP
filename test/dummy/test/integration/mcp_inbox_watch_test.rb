@@ -90,15 +90,23 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     )
     created = subscribe_inbox(headers)
     subscription = RecordingStudioMcp::EventSubscription.find(created["id"])
+    job_grant = RecordingStudioMcp::WebhookDispatch.send(:access_grant_for, subscription)
+    assert_nil job_grant.credential
     accessible_calls = []
+    grant_authorized_calls = []
 
-    stub_accessible_authorized(lambda { |actor:, recording:, role:|
-      accessible_calls << { actor: actor, recording: recording, role: role }
-      true
+    stub_access_grant_authorized(lambda { |recording:, role:, include_trashed: false|
+      grant_authorized_calls << { recording: recording, role: role, include_trashed: include_trashed }
+      false
     }) do
-      stub_local_callback do
-        assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
-          RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      stub_accessible_authorized(lambda { |actor:, recording:, role:|
+        accessible_calls << { actor: actor, recording: recording, role: role }
+        true
+      }) do
+        stub_local_callback do
+          assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+            RecordingStudioMcp.notify_inbox_changed(actor: @user)
+          end
         end
       end
     end
@@ -108,6 +116,7 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     assert delivery.verified
     assert_equal "inbox.changed", delivery.body["name"]
     assert(accessible_calls.any? { |call| call[:actor] == @user && call[:role] == :view })
+    assert_empty grant_authorized_calls
     assert RecordingStudioMcp::WebhookDispatch.delivery_allowed?(
       subscription: subscription.reload, actor: @user
     )
@@ -348,6 +357,15 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     yield
   ensure
     singleton.define_method(:authorized?, original) if original
+  end
+
+  def stub_access_grant_authorized(implementation)
+    klass = RecordingStudioApi::AccessGrant
+    original = klass.instance_method(:authorized?)
+    klass.define_method(:authorized?, implementation)
+    yield
+  ensure
+    klass.define_method(:authorized?, original) if original
   end
 
   def issue_token(user:, oauth_client:, access_recording:, role: "view")

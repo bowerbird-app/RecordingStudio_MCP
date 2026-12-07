@@ -6,6 +6,8 @@ Previous version is `0.54.7`. No MCP migration.
 
 `inbox.changed` webhook jobs authorize the connected person through Accessible. A rebuilt job grant with no credential does not use `AccessGrant#authorized?` (that follows the OAuth app owner). Subscribe and SSE still check the live grant's role and scope. An editor who can watch is posted. A skip logs a reason and writes `last_error`, except an already-inactive or missing subscription, which is logged only. A row past `expires_at` is stored as `expired`, not left `active`. Callback secrets are not logged.
 
+`PostgresBus.listening?` means this process has issued `LISTEN`, not only that the listen thread exists. Until then, and while reconnecting, fan-out stays in-process.
+
 ## 0.54.7
 
 Previous version is `0.54.6`. No MCP migration.

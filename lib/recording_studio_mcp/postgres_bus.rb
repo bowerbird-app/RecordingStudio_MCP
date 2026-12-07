@@ -49,7 +49,7 @@ module RecordingStudioMcp
     end
 
     def listening?
-      mutex.synchronize { @thread&.alive? == true }
+      mutex.synchronize { @listen_ready == true && @thread&.alive? == true }
     end
 
     def start!
@@ -73,6 +73,7 @@ module RecordingStudioMcp
       thread = nil
       mutex.synchronize do
         @running = false
+        @listen_ready = false
         thread = @thread
         @thread = nil
         @last_warn_at = nil
@@ -258,6 +259,7 @@ module RecordingStudioMcp
     def open_listen_socket
       connection = listen_connection
       connection.execute("LISTEN #{CHANNEL}")
+      mutex.synchronize { @listen_ready = true }
       connection.raw_connection
     end
     private_class_method :open_listen_socket
@@ -309,6 +311,7 @@ module RecordingStudioMcp
       mutex.synchronize do
         connection = @listen_connection
         @listen_connection = nil
+        @listen_ready = false
       end
       return if connection.nil?
 

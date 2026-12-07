@@ -144,8 +144,9 @@ class McpSubscriptionsTest < ActionDispatch::IntegrationTest
     skip "Postgres LISTEN/NOTIFY needs a live Postgres adapter" unless RecordingStudioMcp::PostgresBus.enabled?
 
     ENV["RECORDING_STUDIO_MCP_POSTGRES_BUS"] = "1"
+    RecordingStudioMcp::PostgresBus.stop!
     RecordingStudioMcp::PostgresBus.start!
-    wait_until(timeout: 10) { postgres_bus_listen_ready? }
+    wait_until { RecordingStudioMcp::PostgresBus.listening? }
     recording_id = @page_recording.id
     uri = "recording://#{recording_id}"
     grant = Object.new
@@ -234,17 +235,6 @@ class McpSubscriptionsTest < ActionDispatch::IntegrationTest
 
       sleep 0.05
     end
-  end
-
-  def postgres_bus_listen_ready?
-    return false unless RecordingStudioMcp::PostgresBus.listening?
-
-    channel = RecordingStudioMcp::PostgresBus::CHANNEL
-    ActiveRecord::Base.connection.select_value(
-      ActiveRecord::Base.sanitize_sql_array(
-        ["SELECT 1 FROM pg_stat_activity WHERE position(? IN query) > 0", "LISTEN #{channel}"]
-      )
-    ).present?
   end
 
   def open_legacy_session(token)
