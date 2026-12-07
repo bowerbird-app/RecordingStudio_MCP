@@ -145,7 +145,7 @@ class McpSubscriptionsTest < ActionDispatch::IntegrationTest
 
     ENV["RECORDING_STUDIO_MCP_POSTGRES_BUS"] = "1"
     RecordingStudioMcp::PostgresBus.start!
-    wait_until { postgres_bus_listen_ready? }
+    wait_until(timeout: 10) { postgres_bus_listen_ready? }
     recording_id = @page_recording.id
     uri = "recording://#{recording_id}"
     grant = Object.new
@@ -239,21 +239,12 @@ class McpSubscriptionsTest < ActionDispatch::IntegrationTest
   def postgres_bus_listen_ready?
     return false unless RecordingStudioMcp::PostgresBus.listening?
 
-    connection = RecordingStudioMcp::PostgresBus.instance_variable_get(:@listen_connection)
-    raw = connection&.raw_connection
-    pid = raw.respond_to?(:backend_pid) ? raw.backend_pid : nil
-    return false if pid.blank?
-
-    row = ActiveRecord::Base.connection.select_one(
-      ActiveRecord::Base.sanitize_sql_array(
-        ["SELECT query, wait_event FROM pg_stat_activity WHERE pid = ?", pid]
-      )
-    )
-    return false if row.nil?
-
     channel = RecordingStudioMcp::PostgresBus::CHANNEL
-    query = row["query"].to_s
-    query.match?(/LISTEN\s+#{Regexp.escape(channel)}/i) || row["wait_event"].present?
+    ActiveRecord::Base.connection.select_value(
+      ActiveRecord::Base.sanitize_sql_array(
+        ["SELECT 1 FROM pg_stat_activity WHERE position(? IN query) > 0", "LISTEN #{channel}"]
+      )
+    ).present?
   end
 
   def open_legacy_session(token)

@@ -155,6 +155,7 @@ module RecordingStudioMcp
     def skip!(subscription, reason)
       log_skip(subscription, reason)
       return if subscription.nil?
+      return if ["inactive", "subscription missing"].include?(reason)
       return subscription.expire!(message: reason) if reason == "expired" && subscription.respond_to?(:expire!)
 
       subscription.record_failure!(message: reason) if subscription.respond_to?(:record_failure!)
@@ -166,6 +167,7 @@ module RecordingStudioMcp
       id = subscription.respond_to?(:id) ? subscription.id : nil
       Rails.logger.info("[RecordingStudioMcp::WebhookDispatch] skipped delivery subscription=#{id} reason=#{reason}")
     end
+    private_class_method :log_skip
 
     def still_accessible?(subscription, recording)
       grant = access_grant_for(subscription)

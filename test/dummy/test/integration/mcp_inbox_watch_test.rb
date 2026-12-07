@@ -90,16 +90,16 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     )
     created = subscribe_inbox(headers)
     subscription = RecordingStudioMcp::EventSubscription.find(created["id"])
-    RecordingStudioApi::AccessGrant.class_eval do
-      alias_method :authorized_without_inbox_skip_test, :authorized?
-      def authorized?(**)
-        false
-      end
-    end
+    accessible_calls = []
 
-    stub_local_callback do
-      assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
-        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+    stub_accessible_authorized(lambda { |actor:, recording:, role:|
+      accessible_calls << { actor: actor, recording: recording, role: role }
+      true
+    }) do
+      stub_local_callback do
+        assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+          RecordingStudioMcp.notify_inbox_changed(actor: @user)
+        end
       end
     end
 
@@ -107,11 +107,47 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     assert delivery, "expected a signed inbox.changed POST"
     assert delivery.verified
     assert_equal "inbox.changed", delivery.body["name"]
+    assert(accessible_calls.any? { |call| call[:actor] == @user && call[:role] == :view })
     assert RecordingStudioMcp::WebhookDispatch.delivery_allowed?(
       subscription: subscription.reload, actor: @user
     )
+  end
+
+  test "expire_past_ttl! expires a lapsed row without counting it toward the cap" do
+    original_cap = RecordingStudioMcp.configuration.event_subscriptions_per_principal
+    RecordingStudioMcp.configuration.event_subscriptions_per_principal = 1
+    lapsed = RecordingStudioMcp::EventSubscription.create!(
+      id: "sub_#{SecureRandom.hex(12)}",
+      owner_principal_id: @oauth_client.id.to_s,
+      access_recording_id: @access_recording.id,
+      event_name: "inbox.changed",
+      arguments: { "actor_type" => "User", "actor_id" => @user.id.to_s },
+      callback_url: @url,
+      callback_secret: @secret,
+      status: "active",
+      failure_count: 2,
+      expires_at: 1.hour.ago
+    )
+
+    changed = RecordingStudioMcp::EventSubscription.expire_past_ttl!
+    assert_operator changed, :>=, 1
+    lapsed.reload
+    assert_equal RecordingStudioMcp::EventSubscription::EXPIRED, lapsed.status
+    assert_equal "expired", lapsed.last_error
+    assert_equal 2, lapsed.failure_count
+
+    token = issue_delegated_token
+    headers = json_headers.merge(
+      "Authorization" => "Bearer #{token}",
+      "MCP-Protocol-Version" => "2026-07-28"
+    )
+    created = subscribe_inbox(headers)
+    assert created["id"].present?
+    assert_equal 1, RecordingStudioMcp::EventSubscription.where(
+      owner_principal_id: @oauth_client.id.to_s, status: "active"
+    ).count
   ensure
-    restore_access_grant_authorized!
+    RecordingStudioMcp.configuration.event_subscriptions_per_principal = original_cap
   end
 
   test "a subscription past its ttl is marked expired instead of left active" do
@@ -303,13 +339,15 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     issue_token(user: @user, oauth_client: @oauth_client, access_recording: @access_recording, role: role)
   end
 
-  def restore_access_grant_authorized!
-    return unless RecordingStudioApi::AccessGrant.method_defined?(:authorized_without_inbox_skip_test)
-
-    RecordingStudioApi::AccessGrant.class_eval do
-      alias_method :authorized?, :authorized_without_inbox_skip_test
-      remove_method :authorized_without_inbox_skip_test
-    end
+  # Dummy runs Minitest 6, which has no Object#stub. Restore the original
+  # Accessible singleton method after the block.
+  def stub_accessible_authorized(implementation)
+    singleton = RecordingStudioAccessible.singleton_class
+    original = singleton.instance_method(:authorized?)
+    singleton.define_method(:authorized?, implementation)
+    yield
+  ensure
+    singleton.define_method(:authorized?, original) if original
   end
 
   def issue_token(user:, oauth_client:, access_recording:, role: "view")

@@ -53,7 +53,7 @@ class DeliverEventWebhookJobTest < Minitest::Test
     RecordingStudioMcp::EventSubscription.stub(:find_by, subscription) do
       RecordingStudioMcp::WebhookDispatch.stub(:inbox_actor_match?, true) do
         RecordingStudioMcp::WebhookDispatch.stub(:access_grant_for, owner_refusing_grant) do
-          RecordingStudioMcp::Inbox.stub(:actor_may_watch?, true) do
+          RecordingStudioAccessible.stub(:authorized?, true) do
             RecordingStudioMcp::WebhookDelivery.stub(:call, ->(**) { posted = true }) do
               job.perform(
                 subscription_id: "sub_inbox",
@@ -139,6 +139,10 @@ class DeliverEventWebhookJobTest < Minitest::Test
   def owner_refusing_grant
     grant = Object.new
     grant.define_singleton_method(:authorized?) { |**| false }
+    grant.define_singleton_method(:credential) { nil }
+    recording = Object.new
+    recording.define_singleton_method(:id) { "rec-1" }
+    grant.define_singleton_method(:root_recording) { recording }
     kept = Object.new
     kept.define_singleton_method(:kept?) { true }
     grant.define_singleton_method(:access_recording) { kept }

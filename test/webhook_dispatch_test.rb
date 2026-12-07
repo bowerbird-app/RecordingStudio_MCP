@@ -270,6 +270,30 @@ class WebhookDispatchTest < Minitest::Test
     end
   end
 
+  def test_skip_logs_missing_subscription_without_failure
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::WebhookDispatch.skip!(nil, "subscription missing")
+    end
+
+    assert_includes log.string, "subscription missing"
+    refute_includes log.string, "whsec_"
+  end
+
+  def test_skip_does_not_record_failure_for_inactive_subscription
+    subscription = FakeSubscription.new(id: "sub_dead", failure_message: nil)
+    log = StringIO.new
+
+    Rails.stub(:logger, Logger.new(log)) do
+      RecordingStudioMcp::WebhookDispatch.skip!(subscription, "inactive")
+    end
+
+    assert_nil subscription.failure_message
+    assert_includes log.string, "inactive"
+    assert_includes log.string, "sub_dead"
+  end
+
   def test_skip_records_failure_and_logs_without_secrets
     subscription = FakeSubscription.new(id: "sub_skip", failure_message: nil)
     subscription.define_singleton_method(:callback_secret) { "whsec_secret-value" }

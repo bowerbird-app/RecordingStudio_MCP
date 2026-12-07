@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.54.8] - 2026-12-07
 
 ### Fixed
-- `inbox.changed` webhook delivery checks the connected person through Accessible. A rebuilt job grant no longer uses `AccessGrant#authorized?`, which follows the OAuth app owner when `credential` is nil, so an editor who can watch was skipped with no POST.
-- A skipped webhook delivery logs a reason and records `last_error` (and a failure, except TTL expiry). It does not return silently. Logs do not include callback secrets.
+- `inbox.changed` webhook delivery checks the connected person through Accessible. Subscribe, SSE, and a live grant still use `AccessGrant#authorized?` (role and `in_scope?`). A rebuilt job grant with no credential skips that grant check, which would follow the OAuth app owner.
+- A skipped webhook delivery logs a reason and records `last_error` (and a failure, except TTL expiry, an already-inactive row, or a missing subscription). It does not return silently. Logs do not include callback secrets.
 - A subscription past `expires_at` is marked `expired` instead of left `active`.
 
 ### Upgrade notes

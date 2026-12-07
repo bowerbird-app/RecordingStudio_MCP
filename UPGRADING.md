@@ -4,7 +4,7 @@
 
 Previous version is `0.54.7`. No MCP migration.
 
-`inbox.changed` webhook jobs authorize the connected person through Accessible. They do not use `AccessGrant#authorized?` on a grant rebuilt without the request credential. An editor who can watch is posted. A skip logs a reason and writes `last_error`. A row past `expires_at` is stored as `expired`, not left `active`. Callback secrets are not logged.
+`inbox.changed` webhook jobs authorize the connected person through Accessible. A rebuilt job grant with no credential does not use `AccessGrant#authorized?` (that follows the OAuth app owner). Subscribe and SSE still check the live grant's role and scope. An editor who can watch is posted. A skip logs a reason and writes `last_error`, except an already-inactive or missing subscription, which is logged only. A row past `expires_at` is stored as `expired`, not left `active`. Callback secrets are not logged.
 
 ## 0.54.7
 
