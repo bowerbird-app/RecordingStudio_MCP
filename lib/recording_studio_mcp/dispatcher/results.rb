@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "did_you_mean"
+
 module RecordingStudioMcp
   class Dispatcher
     private
@@ -94,9 +96,16 @@ module RecordingStudioMcp
     end
 
     def unknown_tool_message(name)
-      allowed = surface.tool_names
-      suffix = allowed.any? ? allowed.join(", ") : "(none)"
-      "Unknown tool #{name}. Allowed tools: #{suffix}"
+      suggestion = closest_tool_name(name)
+      return "Unknown tool #{name}." if suggestion.blank?
+
+      "Unknown tool #{name}. Did you mean #{suggestion}?"
+    end
+
+    def closest_tool_name(name)
+      return if name.blank?
+
+      DidYouMean::SpellChecker.new(dictionary: surface.tool_names).correct(name).first
     end
 
     def success_result(payload)
@@ -115,15 +124,14 @@ module RecordingStudioMcp
       payload
     end
 
-    def error_result(message, details: nil, code: nil)
-      message, details = FileParams.redact([message.to_s, details], @call_arguments)
-      message = ErrorText.with_support_ticket(message)
-      result = { content: [{ type: "text", text: message }], isError: true }
-      structured = {}
-      structured["code"] = code.to_s if code.present?
-      structured["details"] = stringify_payload(details) if details.present?
-      result[:structuredContent] = structured if structured.any?
-      result
+    def error_result(message, details: nil, **)
+      message, = FileParams.redact([message.to_s, details], @call_arguments)
+      message = ErrorText.with_support_ticket(message) unless support_ticket_tool?
+      { content: [{ type: "text", text: message }], isError: true }
+    end
+
+    def support_ticket_tool?
+      ErrorText.support_ticket_tool?(@tool_name, RecordingStudioMcp.configuration.tool(@tool_name.to_s))
     end
   end
 end
