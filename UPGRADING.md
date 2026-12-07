@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.12
+
+Previous version is `0.54.11`. No MCP migration.
+
+Endpoint-backed MCP types (`register_type` plus `register_tool` with `endpoint:`) list on the public tool surface. `tools/list` and `ToolSurface.for` use the MCP type name as registered, not `recordable_registration_for`. Recordable types still use `registration.public_name`. Hosts such as Notifications 0.26.0 (`Notification`, `NotificationPreference`) can list tools after boot.
+
 ## 0.54.11
 
 Previous version is `0.54.10`. No MCP migration.

@@ -312,6 +312,26 @@ class RegistrationsTest < Minitest::Test
     end
   end
 
+  def test_endpoint_backed_type_lists_on_the_public_tool_surface
+    with_isolated_api_configuration do
+      register_inbox_endpoint_type
+
+      surface = RecordingStudioMcp::ToolSurface.for(api: :public)
+      listed = RecordingStudioMcp::Tools.definitions(api: :public)
+      describe = listed.find { |tool| tool[:name] == "describe" }
+      catalog = RecordingStudioMcp::Catalog.new(api: :public)
+
+      listed_names = listed.map { |tool| tool[:name] }
+
+      assert_includes surface.tool_names, "list_notifications"
+      assert_includes surface.tool_names, "describe"
+      assert_equal surface.tool_names, listed_names
+      assert_includes describe.dig(:inputSchema, :properties, :type, :enum), "Notification"
+      assert_equal "Notification", catalog.displayed_type_name("Notification")
+      assert_nil RecordingStudioApi.recordable_registration_for("Notification", api: :public)
+    end
+  end
+
   def test_unregistered_recordable_type_still_raises_missing_api_type
     with_isolated_api_configuration do
       register_ping_capability
