@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.11] - 2026-12-07
+
+### Fixed
+- `PostgresBus.listening?` is true only after `LISTEN` succeeds on the dedicated connection, and is false again while reconnecting. `start!` resets that flag under the mutex. Fan-out on Postgres still `NOTIFY`s other processes during the startup and reconnect window, and this process also delivers locally until it is listening.
+
+### Upgrade notes
+- Bump to `0.54.11`. Previous version is `0.54.10` (this note may rebase after #153 / #154). No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.8] - 2026-12-07
 
 ### Fixed
@@ -1571,7 +1579,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.8...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...HEAD
+[0.54.11]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...v0.54.11
 [0.54.8]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.7...v0.54.8
 [0.54.7]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.6...v0.54.7
 [0.54.6]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.5...v0.54.6

@@ -167,7 +167,7 @@ class PostgresBusTest < Minitest::Test
                   assert RecordingStudioMcp::PostgresBus.start_allowed?
                   assert Rails.const_defined?(:Server)
                   RecordingStudioMcp::PostgresBus.start!
-                  sleep 0.1
+                  wait_until_listening
                   assert RecordingStudioMcp::PostgresBus.listening?
                   RecordingStudioMcp::PostgresBus.stop!
                 end
@@ -188,6 +188,71 @@ class PostgresBusTest < Minitest::Test
         refute RecordingStudioMcp::PostgresBus.listening?
       end
     end
+  end
+
+  def test_listening_is_false_until_listen_succeeds
+    listen_started = Queue.new
+    allow_listen = Queue.new
+    raw = Object.new
+    raw.define_singleton_method(:wait_for_notify) { |*_args| sleep 0.05 }
+    listen_connection = gated_listen_connection(raw, listen_started, allow_listen)
+    pool = stub_pool(listen_connection)
+
+    RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+      RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+          ActiveRecord::Base.stub(:connection_pool, pool) do
+            RecordingStudioMcp::PostgresBus.start!
+            listen_started.pop
+            refute RecordingStudioMcp::PostgresBus.listening?
+            allow_listen << true
+            wait_until_listening
+            assert RecordingStudioMcp::PostgresBus.listening?
+          end
+        end
+      end
+    end
+  ensure
+    allow_listen << true if defined?(allow_listen)
+    RecordingStudioMcp::PostgresBus.stop!
+    refute RecordingStudioMcp::PostgresBus.listening?
+  end
+
+  def test_start_resets_listen_ready_until_listen_succeeds_again
+    listen_started = Queue.new
+    allow_listen = Queue.new
+    raw = Object.new
+    raw.define_singleton_method(:wait_for_notify) { |*_args| sleep 0.05 }
+    listen_connection = gated_listen_connection(raw, listen_started, allow_listen)
+    pool = stub_pool(listen_connection)
+
+    RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+      RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+          ActiveRecord::Base.stub(:connection_pool, pool) do
+            RecordingStudioMcp::PostgresBus.start!
+            listen_started.pop
+            allow_listen << true
+            wait_until_listening
+            assert RecordingStudioMcp::PostgresBus.listening?
+
+            RecordingStudioMcp::PostgresBus.stop!
+            refute RecordingStudioMcp::PostgresBus.listening?
+
+            RecordingStudioMcp::PostgresBus.start!
+            listen_started.pop
+            refute RecordingStudioMcp::PostgresBus.listening?
+            allow_listen << true
+            wait_until_listening
+            assert RecordingStudioMcp::PostgresBus.listening?
+          end
+        end
+      end
+    end
+  ensure
+    allow_listen << true if defined?(allow_listen)
+    RecordingStudioMcp::PostgresBus.stop!
+    refute RecordingStudioMcp::PostgresBus.listening?
   end
 
   def test_start_listens_then_stop_releases_the_connection_once
@@ -491,5 +556,31 @@ class PostgresBusTest < Minitest::Test
 
   def monotonic_deadline(seconds)
     Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+  end
+
+  def wait_until_listening(timeout: 2)
+    deadline = monotonic_deadline(timeout)
+    sleep 0.01 while !RecordingStudioMcp::PostgresBus.listening? &&
+                     Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+  end
+
+  def gated_listen_connection(raw, listen_started, allow_listen)
+    listen_connection = Object.new
+    listen_connection.define_singleton_method(:execute) do |sql|
+      next unless sql.to_s.start_with?("LISTEN")
+
+      listen_started << true
+      allow_listen.pop
+    end
+    listen_connection.define_singleton_method(:raw_connection) { raw }
+    listen_connection.define_singleton_method(:active?) { true }
+    listen_connection
+  end
+
+  def stub_pool(listen_connection)
+    pool = Object.new
+    pool.define_singleton_method(:checkout) { listen_connection }
+    pool.define_singleton_method(:checkin) { |_| }
+    pool
   end
 end

@@ -110,7 +110,7 @@ A saved change (`record!`, `revise`, `log_event!`) on a subscribed recording is 
 
 Webhook subscriptions are enqueued on that save. The job arguments are the subscription id, the recording id (or inbox actor type and id), and the event id. The request does not build the JSON body. `DeliverEventWebhookJob` loads the subscription and the grant again, then checks the same Accessible rules used at subscribe. Inbox watches check the connected person through Accessible. Subscribe and SSE also use the live grant's role and scope. A rebuilt job grant with no credential skips that grant check so it does not follow the OAuth app owner. Only then does it build the body and post. Delivery is at-least-once. A retried job posts again with the same webhook-id, and the check runs again on that attempt. A skipped delivery logs a reason and records `last_error` (and a failure count, except TTL expiry, an already-inactive row, or a missing subscription). A missing subscription, a revoked or trashed grant, or a person who can no longer watch is not posted. A row past `expires_at` is marked `expired` instead of left `active`.
 
-Subscriptions are process-local. On Postgres, MCP fans out `LISTEN`/`NOTIFY` with the event name and recording id. Each process re-checks access for its local subscribers, once per access grant. Other databases stay in-process: a save on worker B does not reach a subscriber on worker A.
+Subscriptions are process-local. On Postgres, MCP fans out `LISTEN`/`NOTIFY` with the event name and recording id. Each process re-checks access for its local subscribers, once per access grant. A process is listening only after `LISTEN` succeeds, and not while it reconnects. During that window a save still `NOTIFY`s other processes and also delivers locally here. Other databases stay in-process: a save on worker B does not reach a subscriber on worker A.
 
 `tools/call` does not need `Mcp-Session-Id`. Initialize on `2025-03-26`, `2025-06-18`, and `2025-11-25` returns that header so a GET SSE listen can find the in-memory connection. The store is per process. A worker restart, a second Puma worker, or a proxy that drops the GET stream drops listen state. `2026-07-28` initialize does not open a session. Connector drops during ordinary tool calls are not this store.
 
@@ -442,4 +442,4 @@ Dummy credentials (`test/dummy/config/credentials.yml.enc`) are encrypted with t
 
 ## Version
 
-0.54.8
+0.54.11

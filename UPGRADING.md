@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.11
+
+Previous version is `0.54.10`. This note may rebase after #153 / #154. No MCP migration.
+
+`PostgresBus.listening?` means this process has successfully run `LISTEN`, not only that the listen thread is alive. It is false again while the bus reconnects, until `LISTEN` succeeds. On Postgres, a save still `NOTIFY`s other processes during that window. This process also delivers to its local subscribers until it is listening, so other workers do not miss the event.
+
 ## 0.54.8
 
 Previous version is `0.54.7`. No MCP migration.
