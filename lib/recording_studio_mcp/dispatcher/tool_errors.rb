@@ -18,7 +18,7 @@ module RecordingStudioMcp
       RecordingStudio::Denial
     ].freeze
     TOOL_ERROR_CLASSES = (API_TOOL_ERRORS + DOMAIN_TOOL_ERRORS).freeze
-    PARENT_NOT_FOUND = "Parent resource was not found in this API scope"
+    PARENT_NOT_FOUND = "We couldn't find that parent, or you don't have access to it."
     BUSY_CHANGE = "Another change to this item is in progress. Try again."
 
     private

@@ -1,5 +1,17 @@
 # Upgrading Recording Studio MCP
 
+## 0.55.0
+
+Previous version is `0.54.13`. No MCP migration. Requires `recording_studio_api` `>= 1.28.0, < 2.0` (development tag `v1.28.0`). API 1.26.0 and later require `config.root_type` on the public API and `api.root_type` on each named API. The dummy sets `Workspace` and `AdminRoot`. An operations token must be issued against that operations root. A workspace token is rejected on the operations MCP path.
+
+A built-in capability action with `target: :public_published` can run against a published recording in another root. MCP looks the id up with `HandlerGuard.resolve_target!` and authorizes the required role on the caller's own workspace with `HandlerGuard.capability!`. The other root's recording is read-only. Unflagged actions still require an id in this grant and still return `Resource was not found in this API scope` for a foreign root.
+
+Register a public target check for that type and API in the gem that owns the recordable. Leave a resource handler unset for that action so the flag applies.
+
+An MCP App widget may call any tool from `tools/list` with `callServerTool`. Same OAuth grant, Accessible checks, `HandlerGuard`, `authorized_by` stripping, and usage logs that omit tokens and arguments.
+
+A missing parent on create now uses the API 1.26.5 sentence `We couldn't find that parent, or you don't have access to it.`, then lists allowed parent types and the workspace id when that still applies.
+
 ## 0.54.13
 
 Previous version is `0.54.12`. No MCP migration.

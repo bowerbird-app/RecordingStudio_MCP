@@ -76,15 +76,21 @@ module RecordingStudioMcp
       RecordingStudioApi::HandlerGuard.capability!(**capability_guard_args(recordable_type, action, args))
     end
 
-    def capability_guard_args(recordable_type, action, args)
+    def capability_guard_args(recordable_type, action, args, registration: :default)
       {
         access_grant: access_grant,
         api_client: access_grant.api_client,
         recordable_type: recordable_type,
         action: action,
         id: args["id"],
-        registration: resource_handler_registration(recordable_type, action.name)
+        registration: capability_guard_registration(recordable_type, action, registration)
       }
+    end
+
+    def capability_guard_registration(recordable_type, action, registration)
+      return registration unless registration == :default
+
+      resource_handler_registration(recordable_type, action.name)
     end
 
     def capability_context(recording, args, action, recordable_type, named_tool: false)

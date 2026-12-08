@@ -74,13 +74,32 @@ module RecordingStudioMcp
     end
 
     def run_capability_action(recordable_type, args, action, handler: nil, named_tool: false)
-      recording = load_recording(recordable_type, args["id"], action_name: action.name)
-      authorize_capability!(recording, action)
-      context = action_context(recording, args, action, recordable_type: recordable_type, named_tool: named_tool)
+      recording, public_target = load_capability_target(recordable_type, args, action)
+      authorize_plain_capability!(recordable_type, args, action, recording)
+      finish_capability_action(
+        recording, args, action, handler, recordable_type, named_tool, public_target
+      )
+    end
+
+    def finish_capability_action(recording, args, action, handler, recordable_type, named_tool, public_target)
+      context = action_context(
+        recording, args, action,
+        recordable_type: recordable_type, named_tool: named_tool, public_target: public_target
+      )
       result = replay_creating_action(action, recordable_type, context) do
         { json: serialize_capability_result(action, (handler || action.handler).call(context), args), status: :ok }
       end
       success_result(result.fetch(:json))
+    end
+
+    def authorize_plain_capability!(recordable_type, args, action, recording)
+      if public_published_capability?(action)
+        RecordingStudioApi::HandlerGuard.capability!(
+          **capability_guard_args(recordable_type, action, args, registration: nil)
+        )
+      else
+        authorize_capability!(recording, action)
+      end
     end
 
     def enabled_capability_action!(recordable_type, action_name)

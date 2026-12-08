@@ -19,7 +19,7 @@ class ParentHintRedis
 end
 
 class AgentHintsTest < Minitest::Test
-  PARENT_MISS = "Parent resource was not found in this API scope"
+  PARENT_MISS = "We couldn't find that parent, or you don't have access to it."
   SCOPE_MISS = "Resource was not found in this API scope"
   Actor = Struct.new(:id)
 

@@ -218,7 +218,7 @@ class McpHandlerGuardTest < ActionDispatch::IntegrationTest
 
     assert_nil body["error"]
     assert_equal true, body.dig("result", "isError")
-    assert_includes text, "Parent resource was not found in this API scope"
+    assert_includes text, "We couldn't find that parent, or you don't have access to it."
     assert_includes text, "Allowed parent types:"
     assert_includes text, "Workspace"
     assert_includes text, @root_recording.id
