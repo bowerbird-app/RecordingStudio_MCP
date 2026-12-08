@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.54.13
+
+Previous version is `0.54.12`. No MCP migration.
+
+A named tool whose output schema is missing or a bare object (`type: object`, no properties) now puts `register_tool` `output:` on `outputSchema.description`. The docs page and `tools/list` share that schema. Endpoint tools with no OpenAPI responses still get an output section when `output:` is set. Real schemas with properties are unchanged. A tool with no `output:` and no schema behaves as in `0.54.12`. Results still have to be objects.
+
 ## 0.54.12
 
 Previous version is `0.54.11`. No MCP migration.

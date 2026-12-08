@@ -34,10 +34,10 @@ module RecordingStudioMcp
       advertised_tree_names(catalog).map { |name| public_send("#{name}_tool", catalog) }
     end
 
-    def endpoint_tool(endpoint, api: nil, copy: {})
+    def endpoint_tool(endpoint, api: nil, copy: {}, lookup: nil, output: nil)
       ToolDocs.decorate(
         tool(endpoint_tool_options(endpoint, api, copy: copy)),
-        output_schema: ToolDocs.endpoint_output_schema(endpoint)
+        output_schema: advertised_output_schema(lookup: lookup, endpoint: endpoint, output: output)
       )
     end
 
@@ -326,8 +326,19 @@ module RecordingStudioMcp
     end
 
     def registered_tool(built, catalog)
-      ToolDocs.decorate(tool(registered_tool_options(built, catalog)), output_schema: built.lookup&.output_schema)
+      ToolDocs.decorate(
+        tool(registered_tool_options(built, catalog)),
+        output_schema: advertised_output_schema(lookup: built.lookup, output: built.registration&.output)
+      )
     end
+
+    def advertised_output_schema(lookup:, output:, endpoint: nil)
+      ToolDocs::AdvertisedOutput.schema(
+        ToolDocs::AdvertisedOutput.declared(lookup: lookup, endpoint: endpoint),
+        output
+      )
+    end
+    private_class_method :advertised_output_schema
 
     def registered_tool_options(built, catalog)
       registration = built.registration

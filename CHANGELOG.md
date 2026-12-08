@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.13] - 2026-12-08
+
+### Fixed
+- Tools whose API or OpenAPI output schema is missing, or a bare `object` with no properties, advertise the registered `register_tool` `output:` phrase as `outputSchema.description`. That copy shows on the docs page and in `tools/list`. Endpoint tools use the same lookup as action tools, so a missing responses block no longer drops the output section when `output:` is set. Declared schemas with properties are unchanged. A tool with no `output:` and no schema still omits output, or still advertises `{ type: object }` for an action that already did.
+
+### Upgrade notes
+- Bump to `0.54.13`. Previous version is `0.54.12`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.12] - 2026-12-07
 
 ### Fixed
@@ -1609,7 +1617,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...HEAD
+[0.54.13]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...v0.54.13
 [0.54.12]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...v0.54.12
 [0.54.11]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...v0.54.11
 [0.54.10]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.9...v0.54.10

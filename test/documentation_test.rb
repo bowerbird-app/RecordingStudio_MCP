@@ -273,7 +273,9 @@ class DocumentationTest < Minitest::Test
       refute_includes description, "## Walk your records"
       refute_includes description, "Call describe"
       assert_equal ["Other tools"], ping["tags"]
-      refute ping.key?("outputSchema")
+      assert_equal "object", ping.dig("outputSchema", "type")
+      assert_equal "the route result", ping.dig("outputSchema", "description")
+      refute ping.fetch("outputSchema").key?("properties")
       tag_names = spec.fetch("tags").map { |tag| tag["name"] }
       assert_equal tag_names.uniq, tag_names
       refute spec.key?("x-tagGroups")
