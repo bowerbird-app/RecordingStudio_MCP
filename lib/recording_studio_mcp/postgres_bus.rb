@@ -49,21 +49,28 @@ module RecordingStudioMcp
     end
 
     def listening?
-      mutex.synchronize { @thread&.alive? == true }
+      mutex.synchronize { @listen_ready == true && @thread&.alive? == true }
     end
 
     def start!
       return unless enabled?
       return unless start_allowed?
 
+      already_running = false
+      spawned = false
       mutex.synchronize do
-        return if @thread&.alive?
-
-        @owner_pid = Process.pid
-        register_shutdown_hook!
-        @running = true
-        @thread = Thread.new { listen_loop }
+        if @thread&.alive?
+          already_running = true
+        else
+          @owner_pid = Process.pid
+          register_shutdown_hook!
+          @running = true
+          @listen_ready = false
+          @thread = Thread.new { listen_loop }
+          spawned = true
+        end
       end
+      wait_until_listen_ready if spawned || already_running
     end
 
     # Signal the LISTEN loop to exit, wake it, join the thread, then release the
@@ -73,6 +80,7 @@ module RecordingStudioMcp
       thread = nil
       mutex.synchronize do
         @running = false
+        @listen_ready = false
         thread = @thread
         @thread = nil
         @last_warn_at = nil
@@ -258,6 +266,7 @@ module RecordingStudioMcp
     def open_listen_socket
       connection = listen_connection
       connection.execute("LISTEN #{CHANNEL}")
+      mutex.synchronize { @listen_ready = true }
       connection.raw_connection
     end
     private_class_method :open_listen_socket
@@ -295,10 +304,40 @@ module RecordingStudioMcp
     private_class_method :wake_listen_loop
 
     def listen_connection
+      mutex.synchronize { return @listen_connection if @listen_connection }
+
+      connection = ActiveRecord::Base.connection_pool.checkout
+      extra = nil
+      kept = nil
       mutex.synchronize do
-        @listen_connection ||= ActiveRecord::Base.connection_pool.checkout
+        if !@running
+          extra = connection
+        elsif @listen_connection
+          extra = connection
+          kept = @listen_connection
+        else
+          @listen_connection = connection
+          kept = connection
+        end
+      end
+      checkin_or_disconnect(extra) if extra
+      kept
+    end
+
+    # Real clock, not monotonic_now: reconnect tests stub that helper.
+    def wait_until_listen_ready
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + STOP_JOIN_TIMEOUT
+      loop do
+        return if listening?
+
+        dead = mutex.synchronize { @thread.nil? || !@thread.alive? }
+        return if dead
+        return if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+
+        sleep 0.01
       end
     end
+    private_class_method :wait_until_listen_ready
     private_class_method :listen_connection
 
     # Idempotent. Never exec on a dead connection: skip UNLISTEN when the
@@ -307,6 +346,7 @@ module RecordingStudioMcp
     def release_listen_connection
       connection = nil
       mutex.synchronize do
+        @listen_ready = false
         connection = @listen_connection
         @listen_connection = nil
       end

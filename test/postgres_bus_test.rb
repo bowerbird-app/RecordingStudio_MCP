@@ -167,7 +167,6 @@ class PostgresBusTest < Minitest::Test
                   assert RecordingStudioMcp::PostgresBus.start_allowed?
                   assert Rails.const_defined?(:Server)
                   RecordingStudioMcp::PostgresBus.start!
-                  sleep 0.1
                   assert RecordingStudioMcp::PostgresBus.listening?
                   RecordingStudioMcp::PostgresBus.stop!
                 end
@@ -188,6 +187,45 @@ class PostgresBusTest < Minitest::Test
         refute RecordingStudioMcp::PostgresBus.listening?
       end
     end
+  end
+
+  def test_start_waits_until_listen_is_ready
+    listened = Queue.new
+    checkout_gate = Queue.new
+    raw = Object.new
+    raw.define_singleton_method(:wait_for_notify) { |*_args| sleep 0.05 }
+    listen_connection = Object.new
+    listen_connection.define_singleton_method(:execute) do |sql|
+      listened << sql if sql.to_s.start_with?("LISTEN")
+    end
+    listen_connection.define_singleton_method(:raw_connection) { raw }
+    listen_connection.define_singleton_method(:active?) { true }
+
+    pool = Object.new
+    pool.define_singleton_method(:checkout) do
+      checkout_gate.pop
+      listen_connection
+    end
+    pool.define_singleton_method(:checkin) { |_| }
+
+    RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+      RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+          ActiveRecord::Base.stub(:connection_pool, pool) do
+            starter = Thread.new { RecordingStudioMcp::PostgresBus.start! }
+            sleep 0.05
+            refute RecordingStudioMcp::PostgresBus.listening?
+            checkout_gate << true
+            refute_nil starter.join(1)
+            assert_equal "LISTEN #{RecordingStudioMcp::PostgresBus::CHANNEL}", listened.pop
+            assert RecordingStudioMcp::PostgresBus.listening?
+            RecordingStudioMcp::PostgresBus.stop!
+          end
+        end
+      end
+    end
+
+    refute RecordingStudioMcp::PostgresBus.listening?
   end
 
   def test_start_listens_then_stop_releases_the_connection_once

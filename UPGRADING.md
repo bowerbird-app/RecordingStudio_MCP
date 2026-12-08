@@ -12,6 +12,8 @@ An MCP App widget may call any tool from `tools/list` with `callServerTool`. Sam
 
 A missing parent on create now uses the API 1.26.5 sentence `We couldn't find that parent, or you don't have access to it.`, then lists allowed parent types and the workspace id when that still applies.
 
+Postgres bus `start!` waits until `LISTEN` is issued. `listening?` stays false until then, so the same process does not `NOTIFY` before it can receive.
+
 ## 0.54.13
 
 Previous version is `0.54.12`. No MCP migration.

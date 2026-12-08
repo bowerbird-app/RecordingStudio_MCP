@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in capability actions registered with `target: :public_published` resolve a published recording in another root through `RecordingStudioApi::HandlerGuard.resolve_target!`. The required role is still authorized on the caller's own workspace with `HandlerGuard.capability!`. The cross-root recording is read-only. Unflagged actions keep the grant's scoped lookup.
 - MCP App widgets may call any tool from that grant's `tools/list` with `callServerTool`. That path uses the same OAuth grant, Accessible checks, `HandlerGuard`, `authorized_by` stripping, and usage-log rules as a model `tools/call`.
 
+### Fixed
+- Postgres bus `start!` waits until this process has issued `LISTEN`. `listening?` is true only after that, so fan-out does not `NOTIFY` before the local socket can receive it.
+
 ### Changed
 - Gemspec floor for `recording_studio_api` is `>= 1.28.0, < 2.0`. Development lockfiles pin git tag `v1.28.0`.
 - A missing parent on create uses the API sentence `We couldn't find that parent, or you don't have access to it.`, then still lists allowed parent types and the workspace id.
