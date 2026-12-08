@@ -46,7 +46,7 @@ module RecordingStudioMcp
       }
     end
 
-    def action_context(recording, args, action, recordable_type: nil, named_tool: false)
+    def action_context(recording, args, action, recordable_type: nil, named_tool: false, public_target: false)
       RecordingStudioApi::ActionContext.new(
         **grant_fields,
         recording: recording,
@@ -54,7 +54,8 @@ module RecordingStudioMcp
         progress_reporter: progress_reporter,
         id: args["id"],
         recordable_type: recordable_type,
-        idempotency_key: capability_idempotency_key(args)
+        idempotency_key: capability_idempotency_key(args),
+        public_target: public_target
       )
     end
 

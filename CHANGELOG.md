@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-08
+
+### Added
+- Built-in capability actions registered with `target: :public_published` resolve a published recording in another root through `RecordingStudioApi::HandlerGuard.resolve_target!`. The required role is still authorized on the caller's own workspace with `HandlerGuard.capability!`. The cross-root recording is read-only. Unflagged actions keep the grant's scoped lookup.
+- MCP App widgets may call any tool from that grant's `tools/list` with `callServerTool`. That path uses the same OAuth grant, Accessible checks, `HandlerGuard`, `authorized_by` stripping, and usage-log rules as a model `tools/call`.
+
+### Fixed
+- Postgres bus `start!` waits until this process has issued `LISTEN`. `listening?` is true only after that, so fan-out does not `NOTIFY` before the local socket can receive it.
+
+### Changed
+- Gemspec floor for `recording_studio_api` is `>= 1.28.0, < 2.0`. Development lockfiles pin git tag `v1.28.0`.
+- A missing parent on create uses the API sentence `We couldn't find that parent, or you don't have access to it.`, then still lists allowed parent types and the workspace id.
+- A workspace-scoped operations token is rejected (`401`) on operations MCP and on the ops metrics endpoints. That follows recording_studio_api 1.26.0: a token is accepted only when its client's access point sits under a root of that API's `root_type`.
+
+### Upgrade notes
+- Bump to `0.55.0`. Previous version is `0.54.13`. No MCP migration. Upgrade `recording_studio_api` to `>= 1.28.0`. Opt in on the action with `target: :public_published` and register a public target check for that type and API. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.54.13] - 2026-12-08
 
 ### Fixed
@@ -1617,7 +1634,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...HEAD
+[0.55.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...v0.55.0
 [0.54.13]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...v0.54.13
 [0.54.12]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...v0.54.12
 [0.54.11]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.10...v0.54.11

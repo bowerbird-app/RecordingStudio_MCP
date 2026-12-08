@@ -17,6 +17,36 @@ module RecordingStudioMcp
       recording
     end
 
+    def load_capability_target(recordable_type, args, action)
+      unless public_published_capability?(action)
+        return [load_recording(recordable_type, args["id"], action_name: action.name), false]
+      end
+
+      resolve_public_published_target(recordable_type, args["id"])
+    end
+
+    def resolve_public_published_target(recordable_type, id)
+      raise RecordingStudioApi::InvalidActionInputError, "id is required" if id.blank?
+
+      result = handler_scope { public_published_resolve!(recordable_type, id) }
+      raise RecordingStudioApi::NotFoundError, HANDLER_SCOPE_MISS if result.nil?
+
+      [result.recording, result.public_target?]
+    end
+
+    def public_published_resolve!(recordable_type, id)
+      RecordingStudioApi::HandlerGuard.resolve_target!(
+        access_grant: access_grant,
+        id: id,
+        recordable_type: recordable_type,
+        target: :public_published
+      )
+    end
+
+    def public_published_capability?(action)
+      action.respond_to?(:public_published_target?) && action.public_published_target?
+    end
+
     def type_mismatch_message(recording, recordable_type, action_name = nil)
       expected = catalog.displayed_type_name(recordable_type)
       found = recording.recordable_type.to_s

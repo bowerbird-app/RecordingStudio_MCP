@@ -274,22 +274,13 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
     refute_includes failed_values.keys, ""
   end
 
-  test "a workspace operations token does not see mcp_calls tools" do
-    names = mcp(@workspace_operations_token, "tools/list").dig("result", "tools").map { |tool| tool.fetch("name") }
+  test "a workspace operations token is rejected on operations MCP" do
+    post named_mcp_path("operations"),
+         params: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }.to_json,
+         headers: { "Content-Type" => "application/json", "Accept" => "application/json",
+                    "Authorization" => "Bearer #{@workspace_operations_token}" }
 
-    RecordingStudioMcp::McpCopy.tool_names.each { |name| refute_includes names, name }
-    assert_includes names, "operations_metrics_index"
-    denied = mcp(
-      @workspace_operations_token, "tools/call", name: "mcp_calls-rate_limited", arguments: {}
-    ).fetch("result")
-    assert_equal true, denied.fetch("isError")
-    assert_includes denied.dig("content", 0, "text"), "Unknown tool mcp_calls-rate_limited"
-
-    %w[mcp_calls-failed_by_tool mcp_subscriptions-failing].each do |name|
-      hidden = mcp(@workspace_operations_token, "tools/call", name: name, arguments: {}).fetch("result")
-      assert_equal true, hidden.fetch("isError")
-      assert_includes hidden.dig("content", 0, "text"), "Unknown tool #{name}"
-    end
+    assert_response :unauthorized
   end
 
   test "catalog metric resources allowlist hides mcp_calls tools" do
@@ -378,24 +369,20 @@ class McpMetricsApiTest < ActionDispatch::IntegrationTest
     get "#{OPERATIONS_ROOT}/metrics/mcp_calls/rate_limited",
         headers: auth(@workspace_operations_token),
         as: :json
-    assert_response :forbidden
+    assert_response :unauthorized
 
     get "#{OPERATIONS_ROOT}/metrics/mcp_calls/failed_by_tool",
         headers: auth(@workspace_operations_token),
         as: :json
-    assert_response :forbidden
+    assert_response :unauthorized
 
     get "#{OPERATIONS_ROOT}/metrics/mcp_subscriptions/failing",
         headers: auth(@workspace_operations_token),
         as: :json
-    assert_response :forbidden
+    assert_response :unauthorized
 
     get "#{OPERATIONS_ROOT}/metrics", headers: auth(@workspace_operations_token), as: :json
-    assert_response :success
-    identifiers = response.parsed_body.fetch("metrics").map { |row| row.fetch("identifier") }
-    refute_includes identifiers, "mcp_calls.rate_limited"
-    refute_includes identifiers, "mcp_calls.failed_by_tool"
-    refute_includes identifiers, "mcp_subscriptions.failing"
+    assert_response :unauthorized
   end
 
   test "public API token is denied operations MCP metrics" do

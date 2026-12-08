@@ -83,6 +83,8 @@ Metrics/PerceivedComplexity:
 Metrics/ParameterLists:
   Exclude:
     - 'lib/recording_studio_mcp/event_rpc.rb'
+    - 'lib/recording_studio_mcp/dispatcher/contexts.rb'
+    - 'lib/recording_studio_mcp/dispatcher/capability.rb'
 
 Lint/EmptyBlock:
   Exclude:

@@ -4,6 +4,8 @@ Hosts mount **live** docs with `recording_studio_mcp_docs_for`. That page builds
 
 A tool whose live output schema is missing or a bare object uses `register_tool` `output:` as that schema's description. Endpoint tools follow the same rule, so they keep an output section when `output:` is set even if OpenAPI has no responses. Schemas that already declare properties are unchanged.
 
+An MCP App widget may call any listed tool with `callServerTool` on the same OAuth grant. Accessible and `HandlerGuard` still apply. Usage logs omit tokens and arguments. A capability with `target: :public_published` may read a published recording in another root; that recording is read-only.
+
 JSON HTTP APIs stay on Scalar.
 
 ## Guides

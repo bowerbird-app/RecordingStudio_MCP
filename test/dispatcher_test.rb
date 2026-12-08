@@ -64,6 +64,7 @@ class DispatcherTest < Minitest::Test
   FakeAction = Struct.new(
     :name, :handler, :input_contract, :serializer,
     :owns_scoping, :http_verb, :include_trashed, :trashed_semantics, :required_role, :creates,
+    :public_published_target,
     keyword_init: true
   ) do
     def owns_scoping?
@@ -72,6 +73,10 @@ class DispatcherTest < Minitest::Test
 
     def creates?
       creates == true
+    end
+
+    def public_published_target?
+      public_published_target == true
     end
 
     def http_verb
@@ -2299,6 +2304,100 @@ class DispatcherTest < Minitest::Test
       refute open[:isError]
       assert_nil open.dig(:structuredContent, "seen")
       assert called
+    end
+  end
+
+  def test_plain_public_published_capability_uses_resolve_target
+    recording = FakeRecording.new("foreign-1", "Page")
+    seen = nil
+    resolved = RecordingStudioApi::HandlerGuard::Result.new(
+      recording: recording,
+      parent_recording: nil,
+      public_target: true
+    )
+    action = FakeAction.new(
+      name: :public_hello,
+      handler: lambda { |context|
+        seen = context
+        { json: { id: context.recording.id, public_target: context.public_target? } }
+      },
+      input_contract: nil,
+      serializer: nil,
+      public_published_target: true,
+      required_role: :edit
+    )
+    resolve_args = nil
+    capability_called = false
+
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      RecordingStudioApi.stub(:recordable_registration_for, FakeRegistration.new(true)) do
+        RecordingStudioApi.stub(:default_api_version, "v1") do
+          RecordingStudioApi.stub(:capability_action, action) do
+            RecordingStudioApi.stub(:capability_action_enabled_for?, true) do
+              RecordingStudioApi.stub(:resource_handler, ->(*) {}) do
+                RecordingStudioApi::HandlerGuard.stub(:resolve_target!, lambda { |**kwargs|
+                  resolve_args = kwargs
+                  resolved
+                }) do
+                  RecordingStudioApi::HandlerGuard.stub(:capability!, lambda { |**|
+                    capability_called = true
+                    resolved
+                  }) do
+                    result = dispatch(
+                      "capability_action",
+                      { type: "Page", id: "foreign-1", action: "public_hello" }
+                    )
+
+                    refute result[:isError], result.inspect
+                    assert_equal true, result.dig(:structuredContent, "public_target")
+                    assert_equal :public_published, resolve_args[:target]
+                    assert_equal "foreign-1", resolve_args[:id]
+                    assert_equal "Page", resolve_args[:recordable_type]
+                    assert capability_called
+                    assert_equal true, seen.public_target?
+                    assert_same recording, seen.recording
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_unflagged_plain_capability_does_not_resolve_public_target
+    recording = FakeRecording.new("page-1", "Page")
+    @grant.accessible_recordings = FakeRelation.new(recording)
+    action = FakeAction.new(
+      name: :plain_ping,
+      handler: ->(_context) { { json: { ok: true } } },
+      input_contract: nil,
+      serializer: nil
+    )
+
+    RecordingStudioMcp::Catalog.stub(:for, @catalog) do
+      RecordingStudioApi.stub(:recordable_registration_for, FakeRegistration.new(true)) do
+        RecordingStudioApi.stub(:default_api_version, "v1") do
+          RecordingStudioApi.stub(:capability_action, action) do
+            RecordingStudioApi.stub(:capability_action_enabled_for?, true) do
+              RecordingStudioApi.stub(:resource_handler, ->(*) {}) do
+                RecordingStudioApi::HandlerGuard.stub(:resolve_target!, lambda { |**|
+                  raise "resolve_target! should not run"
+                }) do
+                  result = dispatch(
+                    "capability_action",
+                    { type: "Page", id: "page-1", action: "plain_ping" }
+                  )
+
+                  refute result[:isError], result.inspect
+                  assert_equal true, result.dig(:structuredContent, "ok")
+                end
+              end
+            end
+          end
+        end
+      end
     end
   end
 
