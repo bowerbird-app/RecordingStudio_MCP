@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Gemspec floor for `recording_studio_api` is `>= 1.28.0, < 2.0`. Development lockfiles pin git tag `v1.28.0`.
 - A missing parent on create uses the API sentence `We couldn't find that parent, or you don't have access to it.`, then still lists allowed parent types and the workspace id.
+- A workspace-scoped operations token is rejected (`401`) on operations MCP and on the ops metrics endpoints. That follows recording_studio_api 1.26.0: a token is accepted only when its client's access point sits under a root of that API's `root_type`.
 
 ### Upgrade notes
 - Bump to `0.55.0`. Previous version is `0.54.13`. No MCP migration. Upgrade `recording_studio_api` to `>= 1.28.0`. Opt in on the action with `target: :public_published` and register a public target check for that type and API. See [UPGRADING.md](UPGRADING.md).
