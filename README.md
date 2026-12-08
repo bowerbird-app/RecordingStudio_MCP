@@ -62,7 +62,7 @@ This is the locked `register_tool` / `register_type` shape other gems copy. Do n
 - `type` — optional type when the tool is typed. For tree tools, use the recordable class name on the named API. Named typed operation tools map that class through the public-name catalog the same way generic `create` / `show` do. For `endpoint:` tools, use the MCP type (`Notification`) even when it is not a recordable. The type check uses `RecordingStudioApi.registered_endpoint` for those tools, not `recordable_registration_for`. Leave `type` out for a named capability action that runs on whichever host type the caller passes (Attachable `create_upload`, `attach`, `import_attachment`). Do not send `type: ""`. That typeless tool still requires `type` in args (`inputSchema.required`, same path as `id`). `describe` lists it under every registered type that enables the action.
 - exactly one of `operation`, `action`, or `endpoint` — the lookup target
 - `input` — copy overlay for descriptions and examples. When that copy and the catalog omit a description, the contract field's description is used. A string, number, or boolean contract example fills examples when nothing else set it. Required, type, and allow-blank stay on the API contract
-- `output` — short result phrase
+- `output` — short result phrase. When the API or OpenAPI output schema is missing or a bare object (no properties), this phrase is `outputSchema.description` on `tools/list` and the docs page. Declared schemas with properties are left alone.
 
 `register_type`:
 
@@ -442,4 +442,4 @@ Dummy credentials (`test/dummy/config/credentials.yml.enc`) are encrypted with t
 
 ## Version
 
-0.54.12
+0.54.13

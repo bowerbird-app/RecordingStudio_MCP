@@ -29,7 +29,13 @@ module RecordingStudioMcp
       end
 
       def endpoint_entry_from(tool, endpoint)
-        definition = Tools.endpoint_tool(endpoint, api: catalog.api, copy: tool.registration.input)
+        definition = Tools.endpoint_tool(
+          endpoint,
+          api: catalog.api,
+          copy: tool.registration.input,
+          lookup: tool.lookup,
+          output: tool.registration.output
+        )
         Entry.new(family: :endpoint, definition: overlay_text(definition, tool), endpoint: endpoint)
       end
 
