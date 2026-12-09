@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-09
+
+### Fixed
+- GET and `subscriptions/listen` on `/recording_studio_mcp` and `/recording_studio_mcp/apis/operations` return `405` before a notification stream opens, whether or not `events_enabled` is set.
+
+### Upgrade notes
+- Bump to `0.56.1`. Previous version is `0.56.0`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.56.0] - 2026-12-09
 
 ### Changed
@@ -1642,7 +1650,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...HEAD
+[0.56.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...v0.56.1
 [0.56.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...v0.55.0
 [0.54.13]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...v0.54.13

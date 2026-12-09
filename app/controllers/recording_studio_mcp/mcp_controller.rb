@@ -12,12 +12,12 @@ module RecordingStudioMcp
     include RecordingStudioMcp::UsageLogging
 
     def handle
-      return listen_get if request.get?
+      return head :method_not_allowed if request.get?
       return head :method_not_allowed unless request.post?
 
       request_context = build_request_context
       return stream_mcp(request_context) if stream_tool_call?(request_context)
-      return stream_listen(request_context) if jsonrpc_method == "subscriptions/listen"
+      return head :method_not_allowed if jsonrpc_method == "subscriptions/listen"
 
       result = dispatch_protocol(request_context)
       assign_session_header(result.session_id)

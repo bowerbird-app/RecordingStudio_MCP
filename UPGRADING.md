@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.56.1
+
+Previous version is `0.56.0`. No MCP migration.
+
+GET and `subscriptions/listen` now return `405` on `/recording_studio_mcp` and `/recording_studio_mcp/apis/operations`, whether or not `config.events_enabled` is set. Clients cannot open a live notification stream. ChatGPT webhook subscribe (`events/subscribe`) and `tools/call` progress SSE are unchanged.
+
 ## 0.56.0
 
 Previous version is `0.55.0`. No MCP migration. Requires `recording_studio_api` `>= 1.29.0, < 2.0` (development tag `v1.29.0`).
