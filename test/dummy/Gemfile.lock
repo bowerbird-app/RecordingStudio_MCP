@@ -50,10 +50,10 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/RecordingStudio_api.git
-  revision: 88e807c9245ffbf3c25698cf17ae93ac4d177813
-  tag: v1.28.0
+  revision: 20a2b5e06644a094f0232055b378f122e36e31b9
+  tag: v1.29.0
   specs:
-    recording_studio_api (1.28.0)
+    recording_studio_api (1.29.0)
       flat_pack (>= 0.1.356, < 2.0)
       rails (~> 8.1.0)
       recording_studio (>= 7.7.0, < 8.0)
@@ -179,11 +179,11 @@ GIT
 PATH
   remote: ../..
   specs:
-    recording_studio_mcp (0.55.0)
+    recording_studio_mcp (0.56.0)
       rails (~> 8.1.0)
       recording_studio (>= 7.0, < 8.0)
       recording_studio_admin (>= 2.19.0, < 3.0)
-      recording_studio_api (>= 1.28.0, < 2.0)
+      recording_studio_api (>= 1.29.0, < 2.0)
       recording_studio_logs (>= 0.8.0, < 1.0)
       recording_studio_metrics (>= 0.9.0, < 1.0)
       recording_studio_oauth (>= 0.22.0, < 1.0)
@@ -295,7 +295,7 @@ GEM
       responders
       warden (~> 1.2.3)
     dotenv (3.2.0)
-    drb (2.2.3)
+    drb (2.3.0)
     ed25519 (1.4.0)
     erb (6.0.7)
     erubi (1.13.1)
@@ -603,7 +603,7 @@ DEPENDENCIES
   recording_studio (~> 7.8)!
   recording_studio_accessible (~> 0.58)!
   recording_studio_admin (~> 2.20)!
-  recording_studio_api (~> 1.28)!
+  recording_studio_api (~> 1.29)!
   recording_studio_attachable (~> 0.34)!
   recording_studio_cache (~> 0.8)!
   recording_studio_icons (~> 0.5)!
@@ -658,7 +658,7 @@ CHECKSUMS
   debug (1.11.0) sha256=1425db64cfa0130c952684e3dc974985be201dd62899bf4bbe3f8b5d6cf1aef2
   devise (5.0.4) sha256=d605f2b85854e74e56ee789e2d398702bc2d06e6bcd894717a670a3199c74cc1
   dotenv (3.2.0) sha256=e375b83121ea7ca4ce20f214740076129ab8514cd81378161f11c03853fe619d
-  drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
+  drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
   ed25519 (1.4.0) sha256=16e97f5198689a154247169f3453ef4cfd3f7a47481fde0ae33206cdfdcac506
   erb (6.0.7) sha256=c5ca6dc25b0ef974a44dc8f59fe847577122483b1968a38dec305c60bf91ee92
   erubi (1.13.1) sha256=a082103b0885dbc5ecf1172fede897f9ebdb745a4b97a5e8dc63953db1ee4ad9
@@ -733,12 +733,12 @@ CHECKSUMS
   recording_studio (7.8.0)
   recording_studio_accessible (0.58.0)
   recording_studio_admin (2.20.0)
-  recording_studio_api (1.28.0)
+  recording_studio_api (1.29.0)
   recording_studio_attachable (0.34.0)
   recording_studio_cache (0.8.0)
   recording_studio_icons (0.5.0)
   recording_studio_logs (0.9.0)
-  recording_studio_mcp (0.55.0)
+  recording_studio_mcp (0.56.0)
   recording_studio_metrics (0.10.0)
   recording_studio_moveable (6.1.0)
   recording_studio_oauth (0.26.0)

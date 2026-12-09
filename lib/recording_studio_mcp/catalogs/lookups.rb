@@ -59,7 +59,8 @@ module RecordingStudioMcp
         registration.input.each_key do |field|
           key = field.to_s
           next if SchemaFromContract::PROTOCOL_KEYS.include?(key)
-          next if !registration.generic? && SchemaFromContract.stringify(lookup&.input_contract).key?(key)
+          next if !registration.generic? &&
+                  SchemaFromContract.contract_for(lookup, type: registration.type).key?(key)
 
           raise RecordingStudioApi::ConfigurationError, unknown_input_field(registration, key)
         end

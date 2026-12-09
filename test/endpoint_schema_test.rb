@@ -129,6 +129,36 @@ class EndpointSchemaTest < Minitest::Test
     refute schema.key?(:additionalProperties)
   end
 
+  def test_typed_contract_fields_win_then_fall_back_to_static
+    endpoint = RecordingStudioApi::RegisteredEndpoint.new(
+      name: :style_desk,
+      http_verb: :post,
+      path: "style_desk",
+      handler: ->(_context) { {} },
+      input_contract: {
+        fields: {
+          style_source: { type: :string, required: false },
+          font: { type: :string, required: false }
+        }
+      }
+    )
+    endpoint.define_singleton_method(:input_contract_for) do |type|
+      next { heading: { type: :string, required: true } } if type.to_s == "Page"
+
+      nil
+    end
+
+    page = RecordingStudioMcp::EndpointSchema.build(endpoint, type: "Page")
+    folder = RecordingStudioMcp::EndpointSchema.build(endpoint, type: "Folder")
+
+    assert page.dig(:properties, :heading)
+    refute page[:properties].key?(:style_source)
+    assert_equal ["heading"], page[:required]
+    assert folder.dig(:properties, :style_source)
+    assert folder.dig(:properties, :font)
+    refute folder[:properties].key?(:heading)
+  end
+
   def test_users_style_write_endpoint_without_a_contract_has_no_body_fields
     endpoint = RecordingStudioApi::RegisteredEndpoint.new(
       name: :users_create,

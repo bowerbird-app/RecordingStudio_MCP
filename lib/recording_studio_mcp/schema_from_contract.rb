@@ -33,8 +33,21 @@ module RecordingStudioMcp
       value.nil? ? !required?(contract_field) : value != false
     end
 
+    def contract_for(lookup, type: nil)
+      return {} if lookup.nil?
+
+      if lookup.respond_to?(:request_input_contract)
+        return fields_from(lookup.request_input_contract(type: type.presence))
+      end
+
+      typed = typed_fields(lookup, type)
+      return fields_from(typed) unless typed.nil?
+
+      fields_from(lookup.input_contract)
+    end
+
     def properties_for(lookup, recordable_type:, operation:, api:, copy: {})
-      contract = stringify(lookup&.input_contract)
+      contract = contract_for(lookup, type: recordable_type)
       catalog = stringify(attributes_properties(recordable_type, operation, api))
       properties(contract, copy: copy, catalog_properties: catalog)
     end
@@ -87,6 +100,28 @@ module RecordingStudioMcp
       return {} if contract.blank?
 
       contract.to_h.transform_keys(&:to_s)
+    end
+
+    def typed_fields(lookup, type)
+      return if type.blank?
+      return unless lookup.respond_to?(:input_contract_for)
+
+      lookup.input_contract_for(type)
+    end
+
+    def fields_from(contract)
+      return {} if contract.blank?
+
+      hash = contract_hash(contract)
+      wrapped = hash[:fields] || hash["fields"]
+      stringify(wrapped.nil? ? hash : wrapped)
+    end
+
+    def contract_hash(contract)
+      return contract.as_json if contract.respond_to?(:as_json)
+      return contract.to_h if contract.respond_to?(:to_h)
+
+      {}
     end
 
     def field_value(field, key)
@@ -154,6 +189,7 @@ module RecordingStudioMcp
     private_class_method :overlay_copy_on, :fill_nested_object, :object_type?,
                          :fill_contract_description, :fill_contract_example,
                          :catalog_property_schema,
-                         :attributes_properties, :apply_contract_constraints
+                         :attributes_properties, :apply_contract_constraints,
+                         :typed_fields, :fields_from, :contract_hash
   end
 end
