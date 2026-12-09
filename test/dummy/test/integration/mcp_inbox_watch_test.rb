@@ -201,79 +201,49 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "modern listen on inbox:// receives inbox changed for the same person" do
-    token = issue_delegated_token
+  test "get and subscriptions/listen return 405 on both endpoints with events on and off" do
+    public_token = issue_delegated_token
+    operations_token = issue_operations_token
+    listen_body = {
+      jsonrpc: "2.0",
+      id: 8,
+      method: "subscriptions/listen",
+      params: {
+        notifications: { resourceSubscriptions: [ "inbox://" ] },
+        _meta: { "io.modelcontextprotocol/protocolVersion" => "2026-07-28" }
+      }
+    }.to_json
+    previous = RecordingStudioMcp.configuration.events_enabled
 
-    finisher = Thread.new do
-      sleep 0.2
-      RecordingStudioMcp.notify_inbox_changed(actor: @user)
-      sleep 0.2
-      RecordingStudioMcp.notify_inbox_changed(actor: @other)
-      sleep 0.2
-      RecordingStudioMcp::Connections.each(&:finish!)
+    [ true, false ].each do |enabled|
+      RecordingStudioMcp.configuration.events_enabled = enabled
+      [
+        [ "/recording_studio_mcp", public_token ],
+        [ "/recording_studio_mcp/apis/operations", operations_token ]
+      ].each do |path, token|
+        get path, headers: {
+          "Authorization" => "Bearer #{token}",
+          "Accept" => "text/event-stream",
+          "MCP-Protocol-Version" => "2025-06-18"
+        }
+        assert_response :method_not_allowed
+        refute_equal "text/event-stream", response.media_type
+
+        post path,
+             params: listen_body,
+             headers: {
+               "Content-Type" => "application/json",
+               "Accept" => "application/json, text/event-stream",
+               "Authorization" => "Bearer #{token}",
+               "MCP-Protocol-Version" => "2026-07-28",
+               "Mcp-Method" => "subscriptions/listen"
+             }
+        assert_response :method_not_allowed
+        refute_equal "text/event-stream", response.media_type
+      end
     end
-
-    post "/recording_studio_mcp",
-         params: {
-           jsonrpc: "2.0",
-           id: 8,
-           method: "subscriptions/listen",
-           params: {
-             notifications: { resourceSubscriptions: ["inbox://"] },
-             _meta: { "io.modelcontextprotocol/protocolVersion" => "2026-07-28" }
-           }
-         }.to_json,
-         headers: {
-           "Content-Type" => "application/json",
-           "Accept" => "application/json, text/event-stream",
-           "Authorization" => "Bearer #{token}",
-           "MCP-Protocol-Version" => "2026-07-28",
-           "Mcp-Method" => "subscriptions/listen"
-         }
-
-    finisher.join
-    assert_response :success
-    events = sse_events(response.body)
-    updated = events.select { |event| event["method"] == "notifications/resources/updated" }
-
-    assert_equal 1, updated.size
-    assert_equal "inbox://", updated.first.dig("params", "uri")
-  end
-
-  test "recording.updated still fires after an inbox watch is installed" do
-    token = issue_delegated_token
-    uri = "recording://#{@page_recording.id}"
-
-    finisher = Thread.new do
-      sleep 0.2
-      Current.actor = @user
-      @root_recording.revise(@page_recording, actor: @user) { |page| page.title = "Still watching recordings" }
-      sleep 0.4
-      RecordingStudioMcp::Connections.each(&:finish!)
-    end
-
-    post "/recording_studio_mcp",
-         params: {
-           jsonrpc: "2.0",
-           id: 9,
-           method: "subscriptions/listen",
-           params: {
-             notifications: { resourceSubscriptions: [uri] },
-             _meta: { "io.modelcontextprotocol/protocolVersion" => "2026-07-28" }
-           }
-         }.to_json,
-         headers: {
-           "Content-Type" => "application/json",
-           "Accept" => "application/json, text/event-stream",
-           "Authorization" => "Bearer #{token}",
-           "MCP-Protocol-Version" => "2026-07-28",
-           "Mcp-Method" => "subscriptions/listen"
-         }
-
-    finisher.join
-    assert_response :success
-    updated = sse_events(response.body).find { |event| event["method"] == "notifications/resources/updated" }
-    assert_equal uri, updated.dig("params", "uri")
+  ensure
+    RecordingStudioMcp.configuration.events_enabled = previous
   end
 
   private
@@ -338,13 +308,32 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     { jsonrpc: "2.0", id: SecureRandom.random_number(1_000), method: method, params: params }
   end
 
-  def sse_events(body)
-    body.to_s.split("\n\n").filter_map do |block|
-      line = block.lines.map(&:rstrip).find { |entry| entry.start_with?("data: ") }
-      next unless line
-
-      JSON.parse(line.delete_prefix("data: "))
-    end
+  def issue_operations_token
+    Current.actor = @user
+    _admin_root, admin_recording = create_admin_root_recording
+    admin_access = grant_or_bootstrap_access!(
+      recording: admin_recording,
+      actor: @user,
+      role: :admin
+    )
+    ops_client, = create_oauth_client(name: "MCP Ops Inbox #{SecureRandom.hex(4)}", api: "operations")
+    pkce = pkce_pair
+    approved = approve_delegated_oauth(
+      oauth_client: ops_client,
+      user: @user,
+      access_recording: admin_access,
+      role: "admin",
+      pkce: pkce
+    )
+    post named_api_token_path("operations"), params: {
+      grant_type: "authorization_code",
+      client_id: ops_client.client_id,
+      code: approved.fetch(:code),
+      redirect_uri: "http://127.0.0.1/callback",
+      code_verifier: pkce.fetch(:verifier)
+    }
+    assert_response :success, response.body
+    JSON.parse(response.body).fetch("access_token")
   end
 
   def issue_delegated_token(role: "view")

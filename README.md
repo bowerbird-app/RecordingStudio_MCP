@@ -89,7 +89,7 @@ RecordingStudioMcp.register_event("comment added")
 RecordingStudioMcp.notify("comment added", recording: comment.recording)
 ```
 
-`register_event("recording updated")` with no block is the built-in trigger for every recordable type. That same registration is the `recording.updated` MCP Event (filter `recording_id`) when `config.events_enabled` is true. This gem also registers `inbox changed` at boot. That is the `inbox.changed` MCP Event (no recording id). Subscribe with `inbox://` on the listen stream, or `events/subscribe` to `inbox.changed` with empty arguments. When Notifications is installed, MCP listens on Core `after_service` for Notify and FanOut. A newly stored inbox row pushes `{changed: true}` to that recipient. The push does not include the item. A client that is not listening and has no webhook subscription is not pushed. Hosts without Notifications never subscribe. `recording.updated` is unchanged.
+`register_event("recording updated")` with no block is the built-in trigger for every recordable type. That same registration is the `recording.updated` MCP Event (filter `recording_id`) when `config.events_enabled` is true. This gem also registers `inbox changed` at boot. That is the `inbox.changed` MCP Event (no recording id). Subscribe with `events/subscribe` to `inbox.changed` with empty arguments. GET and `subscriptions/listen` return `405`; they do not open a live notification stream. When Notifications is installed, MCP listens on Core `after_service` for Notify and FanOut. A newly stored inbox row pushes `{changed: true}` to that recipient. The push does not include the item. A client with no webhook subscription is not pushed. Hosts without Notifications never subscribe. `recording.updated` is unchanged.
 
 ChatGPT can subscribe with `events/list`, `events/subscribe`, and `events/unsubscribe` on the same authenticated MCP endpoint. Deliveries are signed Standard Webhooks POSTs. SSE progress, `resources/subscribe`, and `notifications/resources/updated` stay as they are. Hosts add more events with `event.webhook_event(name, description:, arguments:, payload:)`.
 
@@ -112,7 +112,7 @@ Webhook subscriptions are enqueued on that save. The job arguments are the subsc
 
 Subscriptions are process-local. On Postgres, MCP fans out `LISTEN`/`NOTIFY` with the event name and recording id. Each process re-checks access for its local subscribers, once per access grant. Other databases stay in-process: a save on worker B does not reach a subscriber on worker A.
 
-`tools/call` does not need `Mcp-Session-Id`. Initialize on `2025-03-26`, `2025-06-18`, and `2025-11-25` returns that header so a GET SSE listen can find the in-memory connection. The store is per process. A worker restart, a second Puma worker, or a proxy that drops the GET stream drops listen state. `2026-07-28` initialize does not open a session. Connector drops during ordinary tool calls are not this store.
+`tools/call` does not need `Mcp-Session-Id`. Initialize on `2025-03-26`, `2025-06-18`, and `2025-11-25` still returns that header. GET and `subscriptions/listen` return `405` and do not open a live notification stream. The in-memory connection store is per process. `2026-07-28` initialize does not open a session. Connector drops during ordinary tool calls are not this store.
 
 The Postgres LISTEN thread starts only in server or worker processes. It does not start in `rails console`, `rails runner`, or Rake tasks (including `db:migrate`). Set `RECORDING_STUDIO_MCP_POSTGRES_BUS=1` to force it on in those processes, or `RECORDING_STUDIO_MCP_POSTGRES_BUS=0` to keep it off in a server. `start!` returns after this process has issued `LISTEN`, and `listening?` is true only then, so a publish in the same process cannot miss the socket. On process exit the bus stops the thread and releases its connection before ActiveRecord tears down the pool (skipped in forked children). Dropped LISTEN connections log and reconnect with bounded backoff until `stop!`.
 
@@ -254,9 +254,9 @@ After initialize, or after `server/discover`, clients send the negotiated versio
 
 `server/discover` is the `2026-07-28` DiscoverResult: `supportedVersions` lists `2025-03-26`, `2025-06-18`, `2025-11-25`, and `2026-07-28`; `capabilities` and `instructions` match initialize; `serverInfo` lives under result `_meta`.
 
-On `2025-03-26`, `2025-06-18`, and `2025-11-25`, unsolicited updates go out on the GET SSE listening stream. Initialize returns `Mcp-Session-Id`. Later POSTs and the GET send that header. Clients call `resources/subscribe` and `resources/unsubscribe` by URI. An unknown or inaccessible subscribe URI returns `-32002`.
+On `2025-03-26`, `2025-06-18`, and `2025-11-25`, GET returns `405`. It is not a notification stream. Initialize still returns `Mcp-Session-Id`. Clients may still call `resources/subscribe` and `resources/unsubscribe` by URI as JSON-RPC. An unknown or inaccessible subscribe URI returns `-32002`.
 
-On `2026-07-28`, GET is not a notification stream. Clients POST `subscriptions/listen` with `notifications.resourceSubscriptions`. The response is a long-lived SSE stream. The first event is `notifications/subscriptions/acknowledged`. Later `notifications/resources/updated` events include `io.modelcontextprotocol/subscriptionId`. When the server ends the stream, it writes the listen completion result, then closes. `resources/subscribe` is not a method on this revision. `resources/read` not found is `-32602`. Cacheable result fields are only on this revision.
+On `2026-07-28`, GET and `subscriptions/listen` return `405`. Clients cannot open a live notification stream. `resources/subscribe` is not a method on this revision. `resources/read` not found is `-32602`. Cacheable result fields are only on this revision.
 
 ## Progress notifications
 
@@ -299,7 +299,7 @@ Use `-N` / `--no-buffer`. Set these so frames leave the process as they are writ
 - ngrok: no extra flag. If a TLS proxy buffers, disable proxy buffering for this path.
 - Puma workers/threads: one in-flight streamed call occupies that thread until it ends.
 
-The dummy host registers `demo_progress` through `RecordingStudioApi.register_endpoint` (five delayed steps). That tool is dummy-only, not part of this gem’s production tree. Dummy also registers `recording updated` and `page commented`, and sets `events_enabled`. **Pages** lists pages the signed-in person can see. Each row has an inline save form (same `revise` path as home **Edit recording**) so a subscribed client gets `notifications/resources/updated` and ChatGPT webhook subscribers get `recording.updated`. **Ping watchers** fires the custom SSE event. **Webhook inbox** at `/mcp_event_receiver` is a local signed receiver.
+The dummy host registers `demo_progress` through `RecordingStudioApi.register_endpoint` (five delayed steps). That tool is dummy-only, not part of this gem’s production tree. Dummy also registers `recording updated` and `page commented`, and sets `events_enabled`. **Pages** lists pages the signed-in person can see. Each row has an inline save form (same `revise` path as home **Edit recording**) so ChatGPT webhook subscribers get `recording.updated`. GET and `subscriptions/listen` return `405`. **Ping watchers** still fires a custom in-process event. **Webhook inbox** at `/mcp_event_receiver` is a local signed receiver.
 
 ## Install
 
@@ -385,38 +385,7 @@ link :mcp, text: "MCP", url: ->(context) { context.admin_section_path("mcp") }
 
 ## Watching a recording (dummy)
 
-Sign in, Connect Seed MCP App, mint a token on `/docs/mcp`, then:
-
-```bash
-# Legacy: initialize, subscribe, listen on GET
-curl -sS -D - -o /tmp/init.json \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl"}}}' \
-  http://127.0.0.1:3000/recording_studio_mcp
-# Copy Mcp-Session-Id from the response headers. List resources, subscribe, then:
-curl -N --no-buffer \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Accept: text/event-stream" \
-  -H "MCP-Protocol-Version: 2025-06-18" \
-  -H "Mcp-Session-Id: $SESSION" \
-  http://127.0.0.1:3000/recording_studio_mcp
-```
-
-On another tab, click **Edit recording** on `/`. The GET stream should emit `notifications/resources/updated`. Read the URI again.
-
-For `2026-07-28`, keep the listen POST open instead of GET:
-
-```bash
-curl -N --no-buffer \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Accept: application/json, text/event-stream" \
-  -H "Content-Type: application/json" \
-  -H "MCP-Protocol-Version: 2026-07-28" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"resourceSubscriptions":["recording://ID"]}}}' \
-  http://127.0.0.1:3000/recording_studio_mcp
-```
+Sign in, Connect Seed MCP App, mint a token on `/docs/mcp`, then subscribe with `events/subscribe`. GET and `subscriptions/listen` return `405` on `/recording_studio_mcp` and `/recording_studio_mcp/apis/operations`. Clients cannot open a live notification stream. Use the webhook inbox at `/mcp_event_receiver` for `recording.updated`.
 
 ## MCP reference docs
 
@@ -442,4 +411,4 @@ Dummy credentials (`test/dummy/config/credentials.yml.enc`) are encrypted with t
 
 ## Version
 
-0.56.0
+0.56.1
