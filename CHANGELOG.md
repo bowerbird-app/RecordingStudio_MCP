@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-09
+
+### Changed
+- Typed tool `inputSchema` and docs input fields use `RecordingStudioApi.lookup(...).input_contract_for(type)` when that returns a contract, and the static `input_contract` otherwise. Two types on the same action can list different fields. Gemspec floor for `recording_studio_api` is `>= 1.29.0, < 2.0`. Development lockfiles pin git tag `v1.29.0`.
+
+### Upgrade notes
+- Bump to `0.56.0`. Previous version is `0.55.0`. No MCP migration. Upgrade `recording_studio_api` to `>= 1.29.0`. Tool `inputSchema` may now differ per recordable type. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.55.0] - 2026-12-08
 
 ### Added
@@ -1634,7 +1642,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...HEAD
+[0.56.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...v0.55.0
 [0.54.13]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.12...v0.54.13
 [0.54.12]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.11...v0.54.12

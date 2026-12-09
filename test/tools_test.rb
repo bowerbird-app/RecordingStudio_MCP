@@ -849,6 +849,30 @@ class ToolsTest < Minitest::Test
     end
   end
 
+  def test_typed_action_tool_uses_per_type_contract_fields
+    with_isolated_api_configuration do
+      register_style_desk_capability
+      register_tree_type("Page", operations: %i[show], capability_actions: %i[style_desk])
+      register_tree_type("Folder", operations: %i[show], capability_actions: %i[style_desk])
+      page_tool = register_named_style_desk("Page")
+      folder_tool = register_named_style_desk("Folder")
+      ensure_tree_server(:public, extra_tools: [page_tool, folder_tool])
+      tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
+      page = tools.fetch(page_tool).fetch(:inputSchema).fetch(:properties)
+      folder = tools.fetch(folder_tool).fetch(:inputSchema).fetch(:properties)
+
+      assert page.key?(:heading)
+      refute page.key?(:style_source)
+      refute page.key?(:font)
+      refute page.key?(:colours)
+      assert_equal %w[heading id], tools.fetch(page_tool).fetch(:inputSchema).fetch(:required).sort
+      assert folder.key?(:style_source)
+      assert folder.key?(:font)
+      assert folder.key?(:colours)
+      refute folder.key?(:heading)
+    end
+  end
+
   def test_listed_upload_tool_uses_the_contract_description_unless_copy_sets_one
     with_isolated_api_configuration do
       RecordingStudioApi.register_capability_action(

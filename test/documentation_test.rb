@@ -942,6 +942,37 @@ class DocumentationTest < Minitest::Test
     end
   end
 
+  def test_typed_action_docs_follow_per_type_input_contract
+    with_isolated_api_configuration do
+      register_style_desk_capability
+      register_tree_type("Page", operations: %i[show], capability_actions: %i[style_desk])
+      register_tree_type("Folder", operations: %i[show], capability_actions: %i[style_desk])
+      page_tool = register_named_style_desk("Page")
+      folder_tool = register_named_style_desk("Folder")
+      ensure_tree_server(:public, extra_tools: [page_tool, folder_tool])
+
+      spec = RecordingStudioMcp::Documentation.openapi(api: :public)
+      tools = spec.dig("x-mcp", "tools").index_by { |tool| tool["name"] }
+      catalog = RecordingStudioMcp::Catalog.new(api: :public)
+      page_action = catalog.documentation_type("Page").fetch("capability_actions")
+                           .find { |action| action["name"] == "style_desk" }
+      folder_action = catalog.documentation_type("Folder").fetch("capability_actions")
+                             .find { |action| action["name"] == "style_desk" }
+      page_fields = tools.fetch(page_tool).dig("inputSchema", "properties")
+      folder_fields = tools.fetch(folder_tool).dig("inputSchema", "properties")
+
+      assert_docs_tools_match_live spec
+      assert page_fields.key?("heading")
+      refute page_fields.key?("style_source")
+      assert_equal ["heading"], page_action.dig("params", "fields").keys
+      assert folder_fields.key?("style_source")
+      assert folder_fields.key?("font")
+      assert folder_fields.key?("colours")
+      refute folder_fields.key?("heading")
+      assert_equal %w[colours font style_source], folder_action.dig("params", "fields").keys.sort
+    end
+  end
+
   def test_named_tool_for_a_type_action_is_listed_once
     with_isolated_api_configuration do
       register_ping_capability

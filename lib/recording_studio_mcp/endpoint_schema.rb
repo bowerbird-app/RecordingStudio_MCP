@@ -64,13 +64,14 @@ module RecordingStudioMcp
   end
 
   class EndpointSchema
-    def self.build(endpoint, copy: {})
-      new(endpoint, copy: copy).build
+    def self.build(endpoint, copy: {}, type: nil)
+      new(endpoint, copy: copy, type: type).build
     end
 
-    def initialize(endpoint, copy: {})
+    def initialize(endpoint, copy: {}, type: nil)
       @endpoint = endpoint
       @copy = copy.to_h.transform_keys(&:to_s)
+      @type = type
     end
 
     def build
@@ -88,7 +89,7 @@ module RecordingStudioMcp
 
     private
 
-    attr_reader :endpoint, :copy
+    attr_reader :endpoint, :copy, :type
 
     def path_properties
       properties = {}
@@ -151,10 +152,7 @@ module RecordingStudioMcp
     end
 
     def contract_fields
-      definition = contract_definition
-      return unless definition
-
-      definition[:fields] || definition["fields"]
+      SchemaFromContract.contract_for(endpoint, type: type).presence
     end
 
     def reject_unknown?

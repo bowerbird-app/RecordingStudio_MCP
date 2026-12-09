@@ -94,8 +94,8 @@ module RecordingStudioMcp
 
       def capability_action_details(action, recordable_type, title: :docs)
         details = { "name" => action.name.to_s }
-        contract = action_request_contract(action)&.as_json
-        details["params"] = contract.deep_stringify_keys if contract.present?
+        fields = SchemaFromContract.contract_for(action, type: recordable_type)
+        details["params"] = { "fields" => fields } if fields.present?
         fields = details.merge(Documentation::Openapi::ActionDocs.copy_for(action, recordable_type))
         fields["title"] = action_title_for(action, recordable_type, title, fields["title"])
         fields["idempotency_key"] = CAPABILITY_IDEMPOTENCY_KEY

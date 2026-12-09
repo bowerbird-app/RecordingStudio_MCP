@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.56.0
+
+Previous version is `0.55.0`. No MCP migration. Requires `recording_studio_api` `>= 1.29.0, < 2.0` (development tag `v1.29.0`).
+
+A typed named action tool advertises that type's API input contract. MCP calls `lookup.input_contract_for(type)` first. A non-nil result is the `tools/list` `inputSchema` and the docs input fields. Nil keeps the static `input_contract`. The same action can list different fields on different types. Endpoint and type-operation lookups still have no per-type contract.
+
 ## 0.55.0
 
 Previous version is `0.54.13`. No MCP migration. Requires `recording_studio_api` `>= 1.28.0, < 2.0` (development tag `v1.28.0`). API 1.26.0 and later require `config.root_type` on the public API and `api.root_type` on each named API. The dummy sets `Workspace` and `AdminRoot`. Workspace-scoped operations tokens are now rejected (`401`) on operations MCP and on the ops metrics endpoints, because of that API upgrade: a token is accepted only when its client's access point sits under a root of that API's `root_type`. Issue operations tokens against the operations root (`AdminRoot` in the dummy).

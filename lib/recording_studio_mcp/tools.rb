@@ -173,7 +173,7 @@ module RecordingStudioMcp
 
     def lookup_clause(catalog, type_name, operation)
       lookup = RecordingStudioApi.lookup(api: catalog.api, recordable_type: type_name, operation: operation)
-      contract = SchemaFromContract.stringify(lookup&.input_contract)
+      contract = SchemaFromContract.contract_for(lookup, type: type_name)
       return if contract.blank?
 
       properties, required = lookup_clause_fields(catalog, lookup, type_name, operation, contract)
@@ -362,7 +362,9 @@ module RecordingStudioMcp
     def named_schema_fields(built, catalog, registration)
       dropped = forced_keys(registration, built.lookup)
       properties = drop_forced_keys(lookup_properties(built, catalog, registration), dropped)
-      required = SchemaFromContract.required_names(built.lookup&.input_contract) - dropped
+      required = SchemaFromContract.required_names(
+        SchemaFromContract.contract_for(built.lookup, type: registration.type)
+      ) - dropped
       properties, required = apply_named_protocol_fields(catalog, registration, properties, required)
       properties, required = apply_named_create_parent_id(catalog, registration, properties, required)
       properties, required = omit_named_server_action_parent(catalog, registration, properties, required)
@@ -387,7 +389,8 @@ module RecordingStudioMcp
     end
 
     def keep_contract_type?(registration, lookup)
-      registration.target.action? && SchemaFromContract.stringify(lookup&.input_contract).key?("type")
+      registration.target.action? &&
+        SchemaFromContract.contract_for(lookup, type: registration.type).key?("type")
     end
 
     def drop_forced_keys(properties, dropped)

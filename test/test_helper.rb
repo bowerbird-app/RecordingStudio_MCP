@@ -49,6 +49,41 @@ module IsolatedApiConfiguration
     grant
   end
 
+  def register_style_desk_capability
+    RecordingStudioApi.register_capability_action(
+      :style_desk,
+      capability: :accessible,
+      handler: ->(_context) { { json: { ok: true } } },
+      input_contract: {
+        fields: {
+          style_source: { type: :string, required: false },
+          font: { type: :string, required: false },
+          colours: { type: :string, required: false }
+        }
+      },
+      input_contract_for: lambda { |type:|
+        case type.to_s
+        when "Page"
+          { fields: { heading: { type: :string, required: true } } }
+        end
+      }
+    )
+  end
+
+  def register_named_style_desk(type)
+    name = RecordingStudioMcp.tool_name(type, :style_desk)
+    RecordingStudioMcp.register_tool(
+      name: name,
+      type: type,
+      action: :style_desk,
+      title: "Style #{type.downcase}",
+      description: "Set style on a #{type.downcase}.",
+      input: {},
+      output: "ok"
+    )
+    name
+  end
+
   def register_ping_capability(api: :public, required_role: nil)
     return if RecordingStudioApi.capability_action(:ping, api: api)
 
