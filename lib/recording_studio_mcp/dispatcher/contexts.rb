@@ -77,7 +77,7 @@ module RecordingStudioMcp
       keys = resource_param_keys(recordable_type, operation_name)
       sliced = args.slice(*keys)
       sliced = sliced.except("parent_id") if server_chosen_create?(recordable_type, operation_name)
-      { "resource" => RecordingStudioApi.resource_name_for(recordable_type) }.merge(sliced).compact
+      sliced.merge("resource" => RecordingStudioApi.resource_name_for(recordable_type)).compact
     end
 
     def write_params(recordable_type, args, operation_name)

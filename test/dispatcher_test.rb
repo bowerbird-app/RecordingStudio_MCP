@@ -723,7 +723,7 @@ class DispatcherTest < Minitest::Test
 
   def test_named_list_keeps_lookup_recording_id_fields_and_drops_unknown_keys
     with_isolated_api_configuration do
-      @lookup_input_contract = { fields: { recording_id: { type: :string } } }
+      @lookup_input_contract = { fields: { recording_id: { type: :string }, resource: { type: :string } } }
       register_tree_type("List", operations: %i[index])
       captured = nil
       RecordingStudioApi.register_resource_handler("List", :index, handler: lambda { |context|
@@ -744,7 +744,7 @@ class DispatcherTest < Minitest::Test
       )
       RecordingStudioMcp.register_server(:public, api: :public) { include_tools name }
 
-      result = dispatch(name, { recording_id: "kit-1", unknown_field: "drop-me" })
+      result = dispatch(name, { recording_id: "kit-1", unknown_field: "drop-me", resource: "spoofed" })
 
       refute result[:isError], result.dig(:content, 0, :text)
       record = result.dig(:structuredContent, "records", 0)
@@ -752,6 +752,7 @@ class DispatcherTest < Minitest::Test
       assert_equal true, record["editable"]
       assert_equal "kit-1", captured.params["recording_id"]
       refute captured.params.key?("unknown_field")
+      assert_equal RecordingStudioApi.resource_name_for("List"), captured.params["resource"]
     end
   end
 
