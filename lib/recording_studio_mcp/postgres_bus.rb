@@ -10,6 +10,8 @@ module RecordingStudioMcp
   # and rails runner skip it unless RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set.
   # Set that same variable to 0 to force the bus off. LISTEN uses a dedicated
   # Postgres connection from the same database config, not a request-pool slot.
+  # Forked workers (Puma preload) drop an inherited listen socket without
+  # finishing it, so the parent's backend stays open.
   module PostgresBus
     CHANNEL = "recording_studio_mcp_events"
     START_ENV = "RECORDING_STUDIO_MCP_POSTGRES_BUS"
@@ -62,6 +64,8 @@ module RecordingStudioMcp
     def start!
       return unless enabled?
       return unless start_allowed?
+
+      drop_inherited_listen_connection
 
       already_running = false
       spawned = false
@@ -197,17 +201,46 @@ module RecordingStudioMcp
 
       @shutdown_hook_registered = true
       # at_exit runs LIFO: register after ActiveRecord so we stop before it
-      # disconnects the pool on process exit. Skip in forked children.
+      # disconnects the pool on process exit. Forked children drop the
+      # inherited socket without finishing it.
       at_exit { shutdown_if_owner! }
     end
     private_class_method :register_shutdown_hook!
 
     def shutdown_if_owner!
-      return unless @owner_pid == Process.pid
+      if inherited_listen_connection?
+        drop_inherited_listen_connection
+        return
+      end
 
       stop!
     end
     private_class_method :shutdown_if_owner!
+
+    def inherited_listen_connection?
+      @owner_pid && @owner_pid != Process.pid
+    end
+    private_class_method :inherited_listen_connection?
+
+    # Drop the inherited ListenSocket without PG::Connection#finish.
+    # Finishing would PQfinish the shared backend and close the parent's LISTEN.
+    def drop_inherited_listen_connection
+      connection = nil
+      mutex.synchronize do
+        return unless inherited_listen_connection?
+
+        connection = @listen_connection
+        @listen_connection = nil
+        @running = false
+        @listen_ready = false
+        @thread = nil
+        @owner_pid = nil
+      end
+      return unless connection.respond_to?(:abandon!)
+
+      connection.abandon!
+    end
+    private_class_method :drop_inherited_listen_connection
 
     def listen_loop
       attempts = 0
@@ -415,6 +448,11 @@ module RecordingStudioMcp
     private_class_method :inactive_connection?
 
     def disconnect_listen_connection(connection)
+      if inherited_listen_connection?
+        connection.abandon! if connection.respond_to?(:abandon!)
+        return
+      end
+
       connection.disconnect!
     rescue StandardError
       nil
@@ -491,6 +529,21 @@ module RecordingStudioMcp
         return if @raw.nil? || finished_raw?
 
         @raw.finish
+      rescue StandardError
+        nil
+      end
+
+      # Drop this process's copy of an inherited socket. Do not finish: PQfinish
+      # would close the parent's backend. Point the fd at File::NULL first so a
+      # later GC free cannot write Terminate on the shared TCP connection.
+      def abandon!
+        raw = @raw
+        @raw = nil
+        return if raw.nil? || (raw.respond_to?(:finished?) && raw.finished?)
+        return unless raw.respond_to?(:socket)
+
+        io = IO.for_fd(raw.socket, autoclose: false)
+        io.reopen(File::NULL, "r+")
       rescue StandardError
         nil
       end

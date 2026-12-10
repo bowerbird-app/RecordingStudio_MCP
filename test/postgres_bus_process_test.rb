@@ -6,8 +6,8 @@ require "fileutils"
 
 # Subprocess checks (unstubbed): real bin/rails runner, rake, and console in
 # the dummy app must not start PostgresBus (unless the env flag forces it).
-# In-process stubbed check: a forked child must not check in the listen
-# connection the parent still holds.
+# In-process checks: a forked child must not finish the listen connection
+# the parent still holds.
 class PostgresBusProcessTest < Minitest::Test
   DUMMY_ROOT = File.expand_path("dummy", __dir__)
   PROBE_LINE = /PROBE allowed=(true|false) listening=(true|false) enabled=(true|false)/
@@ -140,6 +140,50 @@ class PostgresBusProcessTest < Minitest::Test
   ensure
     writer.close unless writer.nil? || writer.closed?
     reader.close unless reader.nil? || reader.closed?
+  end
+
+  def test_forked_child_exit_leaves_parent_listen_socket_ok
+    skip "fork is not available on this platform" unless Process.respond_to?(:fork)
+
+    script = File.join(DUMMY_ROOT, "tmp/postgres_bus_fork_listen_probe.rb")
+    FileUtils.mkdir_p(File.dirname(script))
+    File.write(script, <<~RUBY)
+      # frozen_string_literal: true
+
+      ENV["RAILS_ENV"] ||= "test"
+      require "rails"
+      Rails.const_set(:Server, Class.new) unless Rails.const_defined?(:Server)
+      require_relative "../config/environment"
+
+      unless Process.respond_to?(:fork)
+        puts "PROBE skip=fork"
+        exit 0
+      end
+
+      bus = RecordingStudioMcp::PostgresBus
+      ActiveRecord::Base.connection.select_value("SELECT 1")
+      bus.start!
+      abort "PROBE not listening" unless bus.listening?
+      raw = bus.send(:listen_connection).raw_connection
+      abort "PROBE parent not ok before fork" unless raw.status == PG::CONNECTION_OK
+
+      pid = fork { exit }
+      Process.wait(pid)
+
+      puts "PROBE status=\#{raw.status} ok=\#{PG::CONNECTION_OK} listening=\#{bus.listening?}"
+      bus.stop!
+    RUBY
+
+    stdout, status = run_dummy("ruby", script)
+    skip "fork is not available on this platform" if stdout.include?("PROBE skip=fork")
+
+    assert status.success?, stdout
+    match = stdout.match(/PROBE status=(-?\d+) ok=(-?\d+) listening=(true|false)/)
+    assert match, "expected PROBE status line in:\n#{stdout}"
+    assert_equal match[2], match[1], "parent listen socket status after child exit:\n#{stdout}"
+    assert_equal "true", match[3], "parent should still be listening:\n#{stdout}"
+  ensure
+    FileUtils.rm_f(script) if defined?(script) && script
   end
 
   def test_server_like_boot_starts_postgres_bus

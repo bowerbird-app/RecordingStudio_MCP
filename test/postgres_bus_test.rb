@@ -187,6 +187,52 @@ class PostgresBusTest < Minitest::Test
     end
   end
 
+  def test_listen_pg_params_maps_ar_config_to_libpq
+    db_config = Object.new
+    db_config.define_singleton_method(:configuration_hash) do
+      {
+        adapter: "postgresql",
+        username: "app",
+        database: "app_test",
+        sslmode: "require",
+        sslrootcert: "/certs/root.pem",
+        pool: 5,
+        variables: { statement_timeout: 5000 }
+      }
+    end
+    defaults = { user: nil, dbname: nil, sslmode: nil, sslrootcert: nil, host: nil }
+
+    run = lambda do
+      ActiveRecord::Base.stub(:connection_db_config, db_config) do
+        params = RecordingStudioMcp::PostgresBus.send(:listen_pg_params)
+        assert_equal "app", params[:user]
+        assert_equal "app_test", params[:dbname]
+        assert_equal "require", params[:sslmode]
+        assert_equal "/certs/root.pem", params[:sslrootcert]
+        refute params.key?(:adapter)
+        refute params.key?(:pool)
+        refute params.key?(:variables)
+        refute params.key?(:username)
+        refute params.key?(:database)
+      end
+    end
+
+    if defined?(PG::Connection)
+      PG::Connection.stub(:conndefaults_hash, defaults, &run)
+    else
+      connection_class = Module.new
+      connection_class.define_singleton_method(:conndefaults_hash) { defaults }
+      pg_mod = Module.new
+      pg_mod.const_set(:Connection, connection_class)
+      Object.const_set(:PG, pg_mod)
+      begin
+        run.call
+      ensure
+        Object.send(:remove_const, :PG)
+      end
+    end
+  end
+
   def test_env_flag_forces_start_when_events_and_notifications_are_off
     ENV[RecordingStudioMcp::PostgresBus::START_ENV] = "1"
 
