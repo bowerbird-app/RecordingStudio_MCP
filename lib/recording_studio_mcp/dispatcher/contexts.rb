@@ -74,7 +74,7 @@ module RecordingStudioMcp
     end
 
     def resource_params(recordable_type, args, operation_name)
-      keys = %w[id parent_id q limit sort order filter include pagination_token]
+      keys = resource_param_keys(recordable_type, operation_name)
       sliced = args.slice(*keys)
       sliced = sliced.except("parent_id") if server_chosen_create?(recordable_type, operation_name)
       { "resource" => RecordingStudioApi.resource_name_for(recordable_type) }.merge(sliced).compact
