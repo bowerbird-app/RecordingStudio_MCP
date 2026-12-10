@@ -5,10 +5,13 @@ require "json"
 module RecordingStudioMcp
   # Cross-process MCP subscription fan-out via Postgres LISTEN/NOTIFY.
   #
-  # The listen thread is started only in long-lived server or worker processes.
-  # Rake tasks, rails console, and rails runner skip it unless
-  # RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set. Set that same variable to 0 to
-  # force the bus off in a server process.
+  # The listen thread starts only when config.events_enabled is on, and
+  # only in long-lived server or worker processes. Rake tasks, rails console,
+  # and rails runner skip it unless RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set.
+  # Set that same variable to 0 to force the bus off. LISTEN uses a dedicated
+  # Postgres connection from the same database config, not a request-pool slot.
+  # Forked workers (Puma preload) drop an inherited listen socket without
+  # finishing it, so the parent's backend stays open.
   module PostgresBus
     CHANNEL = "recording_studio_mcp_events"
     START_ENV = "RECORDING_STUDIO_MCP_POSTGRES_BUS"
@@ -38,8 +41,14 @@ module RecordingStudioMcp
     def start_allowed?
       override = env_start_override
       return override unless override.nil?
+      return false unless needed?
 
       !(rails_console? || rake_task? || rails_runner?)
+    end
+
+    # True when config.events_enabled is on. The env flag still overrides start.
+    def needed?
+      events_wanted?
     end
 
     def publish(event_name:, recording_id: nil, actor: nil)
@@ -55,6 +64,8 @@ module RecordingStudioMcp
     def start!
       return unless enabled?
       return unless start_allowed?
+
+      drop_inherited_listen_connection
 
       already_running = false
       spawned = false
@@ -145,6 +156,13 @@ module RecordingStudioMcp
     end
     private_class_method :load_actor
 
+    def events_wanted?
+      RecordingStudioMcp.configuration.events_enabled == true
+    rescue StandardError
+      false
+    end
+    private_class_method :events_wanted?
+
     def env_start_override
       flag = ENV.fetch(START_ENV, nil)&.strip&.downcase
       return true if START_ON.include?(flag)
@@ -178,17 +196,46 @@ module RecordingStudioMcp
 
       @shutdown_hook_registered = true
       # at_exit runs LIFO: register after ActiveRecord so we stop before it
-      # disconnects the pool on process exit. Skip in forked children.
+      # disconnects the pool on process exit. Forked children drop the
+      # inherited socket without finishing it.
       at_exit { shutdown_if_owner! }
     end
     private_class_method :register_shutdown_hook!
 
     def shutdown_if_owner!
-      return unless @owner_pid == Process.pid
+      if inherited_listen_connection?
+        drop_inherited_listen_connection
+        return
+      end
 
       stop!
     end
     private_class_method :shutdown_if_owner!
+
+    def inherited_listen_connection?
+      @owner_pid && @owner_pid != Process.pid
+    end
+    private_class_method :inherited_listen_connection?
+
+    # Drop the inherited ListenSocket without PG::Connection#finish.
+    # Finishing would PQfinish the shared backend and close the parent's LISTEN.
+    def drop_inherited_listen_connection
+      connection = nil
+      mutex.synchronize do
+        return unless inherited_listen_connection?
+
+        connection = @listen_connection
+        @listen_connection = nil
+        @running = false
+        @listen_ready = false
+        @thread = nil
+        @owner_pid = nil
+      end
+      return unless connection.respond_to?(:abandon!)
+
+      connection.abandon!
+    end
+    private_class_method :drop_inherited_listen_connection
 
     def listen_loop
       attempts = 0
@@ -306,7 +353,7 @@ module RecordingStudioMcp
     def listen_connection
       mutex.synchronize { return @listen_connection if @listen_connection }
 
-      connection = ActiveRecord::Base.connection_pool.checkout
+      connection = open_listen_connection
       extra = nil
       kept = nil
       mutex.synchronize do
@@ -320,8 +367,15 @@ module RecordingStudioMcp
           kept = connection
         end
       end
-      checkin_or_disconnect(extra) if extra
+      disconnect_listen_connection(extra) if extra
       kept
+    end
+
+    # Dedicated PG socket from the same db config. Not a request-pool checkout.
+    def open_listen_connection
+      require "pg" unless defined?(PG)
+      config = ActiveRecord::Base.connection_db_config.configuration_hash
+      ListenSocket.connect(ListenSocket.params_for(config))
     end
 
     # Real clock, not monotonic_now: reconnect tests stub that helper.
@@ -339,6 +393,7 @@ module RecordingStudioMcp
     end
     private_class_method :wait_until_listen_ready
     private_class_method :listen_connection
+    private_class_method :open_listen_connection
 
     # Idempotent. Never exec on a dead connection: skip UNLISTEN when the
     # socket is already gone, and rescue IOError/PG::Error so rake exit cannot
@@ -353,7 +408,7 @@ module RecordingStudioMcp
       return if connection.nil?
 
       unlisten_if_alive(connection)
-      checkin_or_disconnect(connection)
+      disconnect_listen_connection(connection)
     end
     private_class_method :release_listen_connection
 
@@ -388,16 +443,17 @@ module RecordingStudioMcp
     end
     private_class_method :inactive_connection?
 
-    def checkin_or_disconnect(connection)
-      ActiveRecord::Base.connection_pool.checkin(connection)
-    rescue StandardError
-      begin
-        connection.disconnect!
-      rescue StandardError
-        nil
+    def disconnect_listen_connection(connection)
+      if inherited_listen_connection?
+        connection.abandon! if connection.respond_to?(:abandon!)
+        return
       end
+
+      connection.disconnect!
+    rescue StandardError
+      nil
     end
-    private_class_method :checkin_or_disconnect
+    private_class_method :disconnect_listen_connection
 
     def listen_recoverable_error?(error)
       return true if error.is_a?(IOError)
@@ -427,5 +483,77 @@ module RecordingStudioMcp
       Rails.logger.warn("[RecordingStudioMcp::PostgresBus] #{message}")
     end
     private_class_method :log_warn
+
+    # Thin PG wrapper so LISTEN/UNLISTEN stay off the Active Record request pool.
+    class ListenSocket
+      def self.connect(params)
+        require "pg" unless defined?(PG)
+        new(PG.connect(**params))
+      end
+
+      def self.params_for(config_hash)
+        require "pg" unless defined?(PG)
+        mapped = libpq_aliases(config_hash)
+        mapped.slice(*(PG::Connection.conndefaults_hash.keys + [:requiressl]))
+      end
+
+      def self.libpq_aliases(config_hash)
+        params = {}
+        config_hash.to_h.compact.each { |key, value| params[key.to_sym] = value }
+        params[:user] = params.delete(:username) if params[:username]
+        params[:dbname] = params.delete(:database) if params[:database]
+        params
+      end
+      private_class_method :libpq_aliases
+
+      def initialize(raw)
+        @raw = raw
+      end
+
+      def execute(sql)
+        @raw.exec(sql)
+      end
+
+      def raw_connection
+        @raw
+      end
+
+      def active?
+        return false if @raw.nil? || finished_raw?
+
+        @raw.status == PG::CONNECTION_OK
+      rescue StandardError
+        false
+      end
+
+      def disconnect!
+        return if @raw.nil? || finished_raw?
+
+        @raw.finish
+      rescue StandardError
+        nil
+      end
+
+      # Drop this process's copy of an inherited socket. Do not finish: PQfinish
+      # would close the parent's backend. Point the fd at File::NULL first so a
+      # later GC free cannot write Terminate on the shared TCP connection.
+      def abandon!
+        raw = @raw
+        @raw = nil
+        return if raw.nil? || (raw.respond_to?(:finished?) && raw.finished?)
+        return unless raw.respond_to?(:socket)
+
+        io = IO.for_fd(raw.socket, autoclose: false)
+        io.reopen(File::NULL, "r+")
+      rescue StandardError
+        nil
+      end
+
+      private
+
+      def finished_raw?
+        @raw.respond_to?(:finished?) && @raw.finished?
+      end
+    end
   end
 end

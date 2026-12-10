@@ -6,8 +6,8 @@ require "fileutils"
 
 # Subprocess checks (unstubbed): real bin/rails runner, rake, and console in
 # the dummy app must not start PostgresBus (unless the env flag forces it).
-# In-process stubbed check: a forked child must not check in the listen
-# connection the parent still holds.
+# In-process checks: a forked child must not finish the listen connection
+# the parent still holds.
 class PostgresBusProcessTest < Minitest::Test
   DUMMY_ROOT = File.expand_path("dummy", __dir__)
   PROBE_LINE = /PROBE allowed=(true|false) listening=(true|false) enabled=(true|false)/
@@ -113,17 +113,15 @@ class PostgresBusProcessTest < Minitest::Test
     listen_connection.define_singleton_method(:active?) { true }
 
     checked_out = Queue.new
-    pool = Object.new
-    pool.define_singleton_method(:checkout) do
-      checked_out << true
-      listen_connection
-    end
-    pool.define_singleton_method(:checkin) { |_conn| writer.write("checkin\n") }
+    listen_connection.define_singleton_method(:disconnect!) { writer.write("disconnect\n") }
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-          ActiveRecord::Base.stub(:connection_pool, pool) do
+          RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, lambda {
+            checked_out << true
+            listen_connection
+          }) do
             RecordingStudioMcp::PostgresBus.start!
             checked_out.pop
             assert RecordingStudioMcp::PostgresBus.listening?
@@ -133,7 +131,7 @@ class PostgresBusProcessTest < Minitest::Test
 
             assert RecordingStudioMcp::PostgresBus.listening?
             refute reader.wait_readable(0.3),
-                   "forked child at_exit must not check in the listen connection"
+                   "forked child at_exit must not release the listen connection"
             RecordingStudioMcp::PostgresBus.stop!
           end
         end
@@ -142,6 +140,58 @@ class PostgresBusProcessTest < Minitest::Test
   ensure
     writer.close unless writer.nil? || writer.closed?
     reader.close unless reader.nil? || reader.closed?
+  end
+
+  def test_forked_child_exit_leaves_parent_listen_socket_ok
+    skip "fork is not available on this platform" unless Process.respond_to?(:fork)
+
+    script = File.join(DUMMY_ROOT, "tmp/postgres_bus_fork_listen_probe.rb")
+    FileUtils.mkdir_p(File.dirname(script))
+    File.write(script, <<~RUBY)
+      # frozen_string_literal: true
+
+      ENV["RAILS_ENV"] ||= "test"
+      require "rails"
+      Rails.const_set(:Server, Class.new) unless Rails.const_defined?(:Server)
+      require_relative "../config/environment"
+
+      unless Process.respond_to?(:fork)
+        puts "PROBE skip=fork"
+        exit 0
+      end
+
+      bus = RecordingStudioMcp::PostgresBus
+      payloads = Queue.new
+      RecordingStudioMcp::Notifier.define_singleton_method(:deliver_local) do |**kwargs|
+        payloads << kwargs
+      end
+
+      ActiveRecord::Base.connection.select_value("SELECT 1")
+      bus.start!
+      abort "PROBE not listening" unless bus.listening?
+
+      pid = fork { exit }
+      Process.wait(pid)
+
+      bus.publish(event_name: "recording updated", recording_id: 9)
+      delivered = payloads.pop(timeout: 5)
+      abort "PROBE no delivery after fork" if delivered.nil?
+
+      puts "PROBE delivered=\#{delivered[:event_name]} id=\#{delivered[:recording_id]} listening=\#{bus.listening?}"
+      bus.stop!
+    RUBY
+
+    stdout, status = run_dummy("ruby", script)
+    skip "fork is not available on this platform" if stdout.include?("PROBE skip=fork")
+
+    assert status.success?, stdout
+    match = stdout.match(/PROBE delivered=(.+) id=(.+) listening=(true|false)/)
+    assert match, "expected PROBE delivered line in:\n#{stdout}"
+    assert_equal "recording updated", match[1]
+    assert_equal "9", match[2]
+    assert_equal "true", match[3], "parent should still be listening:\n#{stdout}"
+  ensure
+    FileUtils.rm_f(script) if defined?(script) && script
   end
 
   def test_server_like_boot_starts_postgres_bus
@@ -157,9 +207,13 @@ class PostgresBusProcessTest < Minitest::Test
       require_relative "../config/environment"
 
       ActiveRecord::Base.connection.select_value("SELECT 1")
-      RecordingStudioMcp::PostgresBus.start!
       bus = RecordingStudioMcp::PostgresBus
+      before = ActiveRecord::Base.connection_pool.stat
+      bus.start!
+      after = ActiveRecord::Base.connection_pool.stat
       puts "PROBE allowed=\#{bus.start_allowed?} listening=\#{bus.listening?} enabled=\#{bus.enabled?}"
+      puts "POOL_BEFORE connections=\#{before[:connections]} busy=\#{before[:busy]} idle=\#{before[:idle]} size=\#{before[:size]}"
+      puts "POOL_AFTER connections=\#{after[:connections]} busy=\#{after[:busy]} idle=\#{after[:idle]} size=\#{after[:size]}"
       puts "SERVER=\#{Rails.const_defined?(:Server)}"
       puts "RUNNER=\#{defined?(Rails::Command::RunnerCommand).inspect}"
       bus.stop!
@@ -171,6 +225,42 @@ class PostgresBusProcessTest < Minitest::Test
     assert_includes stdout, "SERVER=true"
     assert_includes stdout, "RUNNER=nil"
     assert_probe stdout, allowed: true, listening: true, enabled: true
+    before = stdout.match(/POOL_BEFORE connections=(\d+) busy=(\d+) idle=(\d+) size=(\d+)/)
+    after = stdout.match(/POOL_AFTER connections=(\d+) busy=(\d+) idle=(\d+) size=(\d+)/)
+    assert before, "expected POOL_BEFORE in:\n#{stdout}"
+    assert after, "expected POOL_AFTER in:\n#{stdout}"
+    assert_equal before[1], after[1], "request pool connections changed:\n#{stdout}"
+    assert_equal before[2], after[2], "request pool busy changed:\n#{stdout}"
+    assert_equal before[3], after[3], "request pool idle changed:\n#{stdout}"
+    assert_equal before[4], after[4], "request pool size changed:\n#{stdout}"
+  ensure
+    FileUtils.rm_f(script) if defined?(script) && script
+  end
+
+  def test_server_like_boot_skips_postgres_bus_when_events_are_off
+    script = File.join(DUMMY_ROOT, "tmp/postgres_bus_events_off_probe.rb")
+    FileUtils.mkdir_p(File.dirname(script))
+    File.write(script, <<~RUBY)
+      # frozen_string_literal: true
+
+      ENV["RAILS_ENV"] ||= "test"
+      require "rails"
+      Rails.const_set(:Server, Class.new) unless Rails.const_defined?(:Server)
+      require_relative "../config/environment"
+
+      RecordingStudioMcp::PostgresBus.stop!
+      RecordingStudioMcp.configuration.events_enabled = false
+      ActiveRecord::Base.connection.select_value("SELECT 1")
+      RecordingStudioMcp::PostgresBus.start!
+      bus = RecordingStudioMcp::PostgresBus
+      puts "PROBE allowed=\#{bus.start_allowed?} listening=\#{bus.listening?} enabled=\#{bus.enabled?}"
+      bus.stop!
+    RUBY
+
+    stdout, status = run_dummy("ruby", script)
+
+    assert status.success?, stdout
+    assert_probe stdout, allowed: false, listening: false, enabled: true
   ensure
     FileUtils.rm_f(script) if defined?(script) && script
   end
