@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.56.3
+
+Previous version is `0.56.2`. No MCP migration.
+
+Index and named list tools now forward lookup input-contract keys on the resource params (the same contract `SchemaFromContract.contract_for` uses for capability actions). `list_lists` with `recording_id` keeps `contains` and `editable` on each record. Keys that are not protocol fields or on that lookup contract are still dropped.
+
 ## 0.56.2
 
 Previous version is `0.56.1`. No MCP migration.
