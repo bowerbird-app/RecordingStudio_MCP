@@ -132,13 +132,87 @@ class PostgresBusTest < Minitest::Test
     end
   end
 
+  def test_start_allowed_is_false_when_events_and_notifications_are_off
+    ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
+
+    with_events_enabled(false) do
+      hide_notifications do
+        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+              refute RecordingStudioMcp::PostgresBus.needed?
+              refute RecordingStudioMcp::PostgresBus.start_allowed?
+              RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+                RecordingStudioMcp::PostgresBus.start!
+                refute RecordingStudioMcp::PostgresBus.listening?
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_start_allowed_is_true_when_events_enabled
+    ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
+
+    with_events_enabled(true) do
+      hide_notifications do
+        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+              assert RecordingStudioMcp::PostgresBus.needed?
+              assert RecordingStudioMcp::PostgresBus.start_allowed?
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_start_allowed_is_true_when_notifications_are_present
+    ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
+
+    with_events_enabled(false) do
+      with_notifications_constant do
+        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+              assert RecordingStudioMcp::PostgresBus.needed?
+              assert RecordingStudioMcp::PostgresBus.start_allowed?
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_env_flag_forces_start_when_events_and_notifications_are_off
+    ENV[RecordingStudioMcp::PostgresBus::START_ENV] = "1"
+
+    with_events_enabled(false) do
+      hide_notifications do
+        RecordingStudioMcp::PostgresBus.stub(:rails_console?, true) do
+          RecordingStudioMcp::PostgresBus.stub(:rake_task?, true) do
+            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, true) do
+              refute RecordingStudioMcp::PostgresBus.needed?
+              assert RecordingStudioMcp::PostgresBus.start_allowed?
+            end
+          end
+        end
+      end
+    end
+  end
+
   def test_start_allowed_is_true_for_server_like_process
     ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
 
-    RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
-      RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
-        RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
-          assert RecordingStudioMcp::PostgresBus.start_allowed?
+    with_events_enabled(true) do
+      RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+        RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+            assert RecordingStudioMcp::PostgresBus.start_allowed?
+          end
         end
       end
     end
@@ -152,23 +226,22 @@ class PostgresBusTest < Minitest::Test
     listen_connection.define_singleton_method(:execute) { |_| }
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { true }
+    listen_connection.define_singleton_method(:disconnect!) {}
 
-    pool = Object.new
-    pool.define_singleton_method(:checkout) { listen_connection }
-    pool.define_singleton_method(:checkin) { |_| }
-
-    with_rails_server_defined do
-      RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
-        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
-          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
-            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
-              RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-                ActiveRecord::Base.stub(:connection_pool, pool) do
-                  assert RecordingStudioMcp::PostgresBus.start_allowed?
-                  assert Rails.const_defined?(:Server)
-                  RecordingStudioMcp::PostgresBus.start!
-                  assert RecordingStudioMcp::PostgresBus.listening?
-                  RecordingStudioMcp::PostgresBus.stop!
+    with_events_enabled(true) do
+      with_rails_server_defined do
+        RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+          RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+            RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+              RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+                RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+                  RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, -> { listen_connection }) do
+                    assert RecordingStudioMcp::PostgresBus.start_allowed?
+                    assert Rails.const_defined?(:Server)
+                    RecordingStudioMcp::PostgresBus.start!
+                    assert RecordingStudioMcp::PostgresBus.listening?
+                    RecordingStudioMcp::PostgresBus.stop!
+                  end
                 end
               end
             end
@@ -200,18 +273,15 @@ class PostgresBusTest < Minitest::Test
     end
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { true }
-
-    pool = Object.new
-    pool.define_singleton_method(:checkout) do
-      checkout_gate.pop
-      listen_connection
-    end
-    pool.define_singleton_method(:checkin) { |_| }
+    listen_connection.define_singleton_method(:disconnect!) {}
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-          ActiveRecord::Base.stub(:connection_pool, pool) do
+          RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, lambda {
+            checkout_gate.pop
+            listen_connection
+          }) do
             starter = Thread.new { RecordingStudioMcp::PostgresBus.start! }
             sleep 0.05
             refute RecordingStudioMcp::PostgresBus.listening?
@@ -244,17 +314,14 @@ class PostgresBusTest < Minitest::Test
     listen_connection.define_singleton_method(:execute) { |_| }
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { true }
-
-    pool = Object.new
-    checked_in = []
-    pool.define_singleton_method(:checkout) { listen_connection }
-    pool.define_singleton_method(:checkin) { |connection| checked_in << connection }
+    released = []
+    listen_connection.define_singleton_method(:disconnect!) { released << listen_connection }
 
     RecordingStudioMcp::Notifier.stub(:deliver_local, ->(**kwargs) { payloads << kwargs }) do
       RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
         RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
           RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-            ActiveRecord::Base.stub(:connection_pool, pool) do
+            RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, -> { listen_connection }) do
               RecordingStudioMcp::PostgresBus.start!
               sleep 0.15
               RecordingStudioMcp::PostgresBus.stop!
@@ -265,7 +332,7 @@ class PostgresBusTest < Minitest::Test
     end
 
     assert_equal [{ event_name: "recording updated", recording_id: "9" }], payloads
-    assert_equal [listen_connection], checked_in
+    assert_equal [listen_connection], released
     refute RecordingStudioMcp::PostgresBus.listening?
   end
 
@@ -279,15 +346,13 @@ class PostgresBusTest < Minitest::Test
     executed = []
     connection.define_singleton_method(:execute) { |sql| executed << sql }
 
-    checked_in = []
-    pool = Object.new
-    pool.define_singleton_method(:checkout) { connection }
-    pool.define_singleton_method(:checkin) { |conn| checked_in << conn }
+    released = []
+    connection.define_singleton_method(:disconnect!) { released << connection }
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
-          ActiveRecord::Base.stub(:connection_pool, pool) do
+          RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, -> { connection }) do
             RecordingStudioMcp::PostgresBus.start!
             sleep 0.1
             RecordingStudioMcp::PostgresBus.stop!
@@ -298,7 +363,7 @@ class PostgresBusTest < Minitest::Test
     end
 
     refute_includes executed, "UNLISTEN #{RecordingStudioMcp::PostgresBus::CHANNEL}"
-    assert_equal [connection], checked_in
+    assert_equal [connection], released
     refute RecordingStudioMcp::PostgresBus.listening?
   end
 
@@ -315,21 +380,18 @@ class PostgresBusTest < Minitest::Test
     listen_connection.define_singleton_method(:execute) { |_| }
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { false }
-
-    pool = Object.new
-    checked_in = []
-    pool.define_singleton_method(:checkout) do
-      opens += 1
-      listen_connection
-    end
-    pool.define_singleton_method(:checkin) { |connection| checked_in << connection }
+    released = []
+    listen_connection.define_singleton_method(:disconnect!) { released << listen_connection }
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
           RecordingStudioMcp::PostgresBus.stub(:monotonic_now, -> { clock }) do
             RecordingStudioMcp::PostgresBus.stub(:interruptible_sleep, ->(*) { clock += 10 }) do
-              ActiveRecord::Base.stub(:connection_pool, pool) do
+              RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, lambda {
+                opens += 1
+                listen_connection
+              }) do
                 Rails.stub(:logger, logger) do
                   RecordingStudioMcp::PostgresBus.start!
                   deadline = monotonic_deadline(1)
@@ -349,7 +411,7 @@ class PostgresBusTest < Minitest::Test
     assert_includes log, "LISTEN reconnecting"
     assert_operator opens, :>=, 3
     refute RecordingStudioMcp::PostgresBus.listening?
-    assert_includes checked_in, listen_connection
+    assert_includes released, listen_connection
   end
 
   def test_activerecord_errors_during_reconnect_are_recovered
@@ -369,22 +431,19 @@ class PostgresBusTest < Minitest::Test
     listen_connection.define_singleton_method(:execute) { |_| }
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { true }
-
-    pool = Object.new
-    pool.define_singleton_method(:checkout) do
-      opens += 1
-      raise ActiveRecord::ConnectionNotEstablished, "database down" if opens <= 3
-
-      listen_connection
-    end
-    pool.define_singleton_method(:checkin) { |_| }
+    listen_connection.define_singleton_method(:disconnect!) {}
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
         RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
           RecordingStudioMcp::PostgresBus.stub(:monotonic_now, -> { clock }) do
             RecordingStudioMcp::PostgresBus.stub(:interruptible_sleep, ->(*) { clock += 10 }) do
-              ActiveRecord::Base.stub(:connection_pool, pool) do
+              RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, lambda {
+                opens += 1
+                raise ActiveRecord::ConnectionNotEstablished, "database down" if opens <= 3
+
+                listen_connection
+              }) do
                 Rails.stub(:logger, logger) do
                   RecordingStudioMcp::PostgresBus.start!
                   deadline = monotonic_deadline(2)
@@ -421,15 +480,7 @@ class PostgresBusTest < Minitest::Test
     listen_connection.define_singleton_method(:execute) { |_| }
     listen_connection.define_singleton_method(:raw_connection) { raw }
     listen_connection.define_singleton_method(:active?) { true }
-
-    pool = Object.new
-    pool.define_singleton_method(:checkout) do
-      opens += 1
-      raise ActiveRecord::ConnectionTimeoutError, "pool dry" if opens <= failure_count
-
-      listen_connection
-    end
-    pool.define_singleton_method(:checkin) { |_| }
+    listen_connection.define_singleton_method(:disconnect!) {}
 
     delays = []
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
@@ -440,7 +491,12 @@ class PostgresBusTest < Minitest::Test
               delays << delay
               clock += 10
             }) do
-              ActiveRecord::Base.stub(:connection_pool, pool) do
+              RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, lambda {
+                opens += 1
+                raise ActiveRecord::ConnectionTimeoutError, "pool dry" if opens <= failure_count
+
+                listen_connection
+              }) do
                 RecordingStudioMcp::PostgresBus.start!
                 deadline = monotonic_deadline(3)
                 sleep 0.01 while waits < 1 && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
@@ -475,32 +531,91 @@ class PostgresBusTest < Minitest::Test
     connection.define_singleton_method(:active?) { true }
     connection.define_singleton_method(:execute) { |_| }
 
-    checked_in = []
-    pool = Object.new
-    pool.define_singleton_method(:checkout) { connection }
-    pool.define_singleton_method(:checkin) { |conn| checked_in << conn }
+    released = []
+    connection.define_singleton_method(:disconnect!) { released << connection }
 
     log_io = StringIO.new
     logger = Logger.new(log_io)
 
     RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
       RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
-        ActiveRecord::Base.stub(:connection_pool, pool) do
+        RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, -> { connection }) do
           Rails.stub(:logger, logger) do
             RecordingStudioMcp::PostgresBus.start!
             entered.pop
             RecordingStudioMcp::PostgresBus.stop!
-            assert_empty checked_in
+            assert_empty released
             assert_includes log_io.string, "did not stop within"
             gate << true
             deadline = monotonic_deadline(3)
-            sleep 0.01 while checked_in.empty? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+            sleep 0.01 while released.empty? && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
           end
         end
       end
     end
 
-    assert_equal [connection], checked_in
+    assert_equal [connection], released
+  end
+
+  def test_listen_does_not_take_a_request_pool_connection
+    raw = Object.new
+    raw.define_singleton_method(:wait_for_notify) { |*_args| sleep 0.05 }
+    listen_connection = Object.new
+    listen_connection.define_singleton_method(:execute) { |_| }
+    listen_connection.define_singleton_method(:raw_connection) { raw }
+    listen_connection.define_singleton_method(:active?) { true }
+    listen_connection.define_singleton_method(:disconnect!) {}
+
+    checkouts = []
+    pool = Object.new
+    pool.define_singleton_method(:checkout) do
+      checkouts << :checkout
+      listen_connection
+    end
+    pool.define_singleton_method(:checkin) { checkouts << :checkin }
+    available_before = :unset
+    available_after = :unset
+
+    RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+      RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+          RecordingStudioMcp::PostgresBus.stub(:open_listen_connection, -> { listen_connection }) do
+            ActiveRecord::Base.stub(:connection_pool, pool) do
+              available_before = request_pool_available(pool)
+              RecordingStudioMcp::PostgresBus.start!
+              assert RecordingStudioMcp::PostgresBus.listening?
+              available_after = request_pool_available(pool)
+              RecordingStudioMcp::PostgresBus.stop!
+            end
+          end
+        end
+      end
+    end
+
+    assert_empty checkouts
+    assert_equal available_before, available_after
+    refute RecordingStudioMcp::PostgresBus.listening?
+  end
+
+  def test_running_bus_keeps_request_pool_availability
+    skip "Postgres LISTEN needs a live Postgres adapter" unless RecordingStudioMcp::PostgresBus.enabled?
+
+    pool = ActiveRecord::Base.connection_pool
+    before = pool.stat
+    available_before = before[:size] - before[:busy]
+
+    RecordingStudioMcp::PostgresBus.stub(:start_allowed?, true) do
+      RecordingStudioMcp::PostgresBus.stub(:wake_listen_loop, nil) do
+        RecordingStudioMcp::PostgresBus.start!
+        after = pool.stat
+        assert RecordingStudioMcp::PostgresBus.listening?
+        assert_equal available_before, after[:size] - after[:busy]
+        assert_equal before[:connections], after[:connections]
+        RecordingStudioMcp::PostgresBus.stop!
+      end
+    end
+
+    refute RecordingStudioMcp::PostgresBus.listening?
   end
 
   def with_runner_command_defined
@@ -529,5 +644,43 @@ class PostgresBusTest < Minitest::Test
 
   def monotonic_deadline(seconds)
     Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+  end
+
+  def request_pool_available(pool)
+    return :no_checkout unless pool.respond_to?(:stat)
+
+    stat = pool.stat
+    stat[:size] - stat[:busy]
+  end
+
+  def with_events_enabled(enabled)
+    previous = RecordingStudioMcp.configuration.events_enabled
+    RecordingStudioMcp.configuration.events_enabled = enabled
+    yield
+  ensure
+    RecordingStudioMcp.configuration.events_enabled = previous
+  end
+
+  def hide_notifications
+    stored = defined?(RecordingStudioNotifications) ? RecordingStudioNotifications : :absent
+    Object.send(:remove_const, :RecordingStudioNotifications) if stored != :absent
+    yield
+  ensure
+    if stored != :absent && !defined?(RecordingStudioNotifications)
+      Object.const_set(:RecordingStudioNotifications, stored)
+    elsif stored == :absent && defined?(RecordingStudioNotifications)
+      Object.send(:remove_const, :RecordingStudioNotifications)
+    end
+  end
+
+  def with_notifications_constant
+    created = false
+    unless defined?(RecordingStudioNotifications)
+      Object.const_set(:RecordingStudioNotifications, Module.new)
+      created = true
+    end
+    yield
+  ensure
+    Object.send(:remove_const, :RecordingStudioNotifications) if created && defined?(RecordingStudioNotifications)
   end
 end

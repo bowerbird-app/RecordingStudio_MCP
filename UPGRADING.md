@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.56.2
+
+Previous version is `0.56.1`. No MCP migration.
+
+The Postgres LISTEN thread starts only when `config.events_enabled` is true or Recording Studio Notifications is loaded. `RECORDING_STUDIO_MCP_POSTGRES_BUS=1` still forces it on, and `0` still forces it off. When the bus runs, LISTEN uses a dedicated Postgres connection from the same database config and does not take a slot from the Active Record request pool.
+
 ## 0.56.1
 
 Previous version is `0.56.0`. No MCP migration.

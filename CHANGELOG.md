@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.2] - 2026-12-10
+
+### Fixed
+- Postgres bus `start!` runs only when `config.events_enabled` is on or Recording Studio Notifications is loaded, unless `RECORDING_STUDIO_MCP_POSTGRES_BUS` forces it on (`1`) or off (`0`). GET and `subscriptions/listen` already return `405`, so a host with both off no longer holds a LISTEN socket.
+- LISTEN uses a dedicated Postgres connection from the same database config. It does not check a connection out of the Active Record request pool.
+
+### Upgrade notes
+- Bump to `0.56.2`. Previous version is `0.56.1`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.56.1] - 2026-12-09
 
 ### Fixed
@@ -1650,7 +1659,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...HEAD
+[0.56.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...v0.56.2
 [0.56.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...v0.56.1
 [0.56.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...v0.56.0
 [0.55.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.54.13...v0.55.0

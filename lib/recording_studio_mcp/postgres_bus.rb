@@ -5,10 +5,11 @@ require "json"
 module RecordingStudioMcp
   # Cross-process MCP subscription fan-out via Postgres LISTEN/NOTIFY.
   #
-  # The listen thread is started only in long-lived server or worker processes.
-  # Rake tasks, rails console, and rails runner skip it unless
-  # RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set. Set that same variable to 0 to
-  # force the bus off in a server process.
+  # The listen thread starts only when MCP events or Notifications are on, and
+  # only in long-lived server or worker processes. Rake tasks, rails console,
+  # and rails runner skip it unless RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set.
+  # Set that same variable to 0 to force the bus off. LISTEN uses a dedicated
+  # Postgres connection from the same database config, not a request-pool slot.
   module PostgresBus
     CHANNEL = "recording_studio_mcp_events"
     START_ENV = "RECORDING_STUDIO_MCP_POSTGRES_BUS"
@@ -38,8 +39,14 @@ module RecordingStudioMcp
     def start_allowed?
       override = env_start_override
       return override unless override.nil?
+      return false unless needed?
 
       !(rails_console? || rake_task? || rails_runner?)
+    end
+
+    # True when webhook events or the Notifications gem can use this bus.
+    def needed?
+      events_wanted? || notifications_wanted?
     end
 
     def publish(event_name:, recording_id: nil, actor: nil)
@@ -144,6 +151,18 @@ module RecordingStudioMcp
       nil
     end
     private_class_method :load_actor
+
+    def events_wanted?
+      RecordingStudioMcp.configuration.events_enabled == true
+    rescue StandardError
+      false
+    end
+    private_class_method :events_wanted?
+
+    def notifications_wanted?
+      defined?(RecordingStudioNotifications).present?
+    end
+    private_class_method :notifications_wanted?
 
     def env_start_override
       flag = ENV.fetch(START_ENV, nil)&.strip&.downcase
@@ -306,7 +325,7 @@ module RecordingStudioMcp
     def listen_connection
       mutex.synchronize { return @listen_connection if @listen_connection }
 
-      connection = ActiveRecord::Base.connection_pool.checkout
+      connection = open_listen_connection
       extra = nil
       kept = nil
       mutex.synchronize do
@@ -320,8 +339,14 @@ module RecordingStudioMcp
           kept = connection
         end
       end
-      checkin_or_disconnect(extra) if extra
+      disconnect_listen_connection(extra) if extra
       kept
+    end
+
+    # Dedicated PG socket from the same db config. Not a request-pool checkout.
+    def open_listen_connection
+      require "pg" unless defined?(PG)
+      ListenSocket.connect(listen_pg_params)
     end
 
     # Real clock, not monotonic_now: reconnect tests stub that helper.
@@ -339,6 +364,7 @@ module RecordingStudioMcp
     end
     private_class_method :wait_until_listen_ready
     private_class_method :listen_connection
+    private_class_method :open_listen_connection
 
     # Idempotent. Never exec on a dead connection: skip UNLISTEN when the
     # socket is already gone, and rescue IOError/PG::Error so rake exit cannot
@@ -353,7 +379,7 @@ module RecordingStudioMcp
       return if connection.nil?
 
       unlisten_if_alive(connection)
-      checkin_or_disconnect(connection)
+      disconnect_listen_connection(connection)
     end
     private_class_method :release_listen_connection
 
@@ -388,16 +414,22 @@ module RecordingStudioMcp
     end
     private_class_method :inactive_connection?
 
-    def checkin_or_disconnect(connection)
-      ActiveRecord::Base.connection_pool.checkin(connection)
+    def disconnect_listen_connection(connection)
+      connection.disconnect!
     rescue StandardError
-      begin
-        connection.disconnect!
-      rescue StandardError
-        nil
-      end
+      nil
     end
-    private_class_method :checkin_or_disconnect
+    private_class_method :disconnect_listen_connection
+
+    def listen_pg_params
+      hash = ActiveRecord::Base.connection_db_config.configuration_hash.compact
+      params = hash.dup
+      params[:user] = params.delete(:username) if params[:username]
+      params[:dbname] = params.delete(:database) if params[:database]
+      valid = PG::Connection.conndefaults_hash.keys + [:requiressl]
+      params.slice(*valid)
+    end
+    private_class_method :listen_pg_params
 
     def listen_recoverable_error?(error)
       return true if error.is_a?(IOError)
@@ -427,5 +459,47 @@ module RecordingStudioMcp
       Rails.logger.warn("[RecordingStudioMcp::PostgresBus] #{message}")
     end
     private_class_method :log_warn
+
+    # Thin PG wrapper so LISTEN/UNLISTEN stay off the Active Record request pool.
+    class ListenSocket
+      def self.connect(params)
+        require "pg" unless defined?(PG)
+        new(PG.connect(**params))
+      end
+
+      def initialize(raw)
+        @raw = raw
+      end
+
+      def execute(sql)
+        @raw.exec(sql)
+      end
+
+      def raw_connection
+        @raw
+      end
+
+      def active?
+        return false if @raw.nil? || finished_raw?
+
+        @raw.status == PG::CONNECTION_OK
+      rescue StandardError
+        false
+      end
+
+      def disconnect!
+        return if @raw.nil? || finished_raw?
+
+        @raw.finish
+      rescue StandardError
+        nil
+      end
+
+      private
+
+      def finished_raw?
+        @raw.respond_to?(:finished?) && @raw.finished?
+      end
+    end
   end
 end
