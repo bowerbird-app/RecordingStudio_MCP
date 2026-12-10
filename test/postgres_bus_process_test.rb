@@ -161,16 +161,23 @@ class PostgresBusProcessTest < Minitest::Test
       end
 
       bus = RecordingStudioMcp::PostgresBus
+      payloads = Queue.new
+      RecordingStudioMcp::Notifier.define_singleton_method(:deliver_local) do |**kwargs|
+        payloads << kwargs
+      end
+
       ActiveRecord::Base.connection.select_value("SELECT 1")
       bus.start!
       abort "PROBE not listening" unless bus.listening?
-      raw = bus.send(:listen_connection).raw_connection
-      abort "PROBE parent not ok before fork" unless raw.status == PG::CONNECTION_OK
 
       pid = fork { exit }
       Process.wait(pid)
 
-      puts "PROBE status=\#{raw.status} ok=\#{PG::CONNECTION_OK} listening=\#{bus.listening?}"
+      bus.publish(event_name: "recording updated", recording_id: 9)
+      delivered = payloads.pop(timeout: 5)
+      abort "PROBE no delivery after fork" if delivered.nil?
+
+      puts "PROBE delivered=\#{delivered[:event_name]} id=\#{delivered[:recording_id]} listening=\#{bus.listening?}"
       bus.stop!
     RUBY
 
@@ -178,9 +185,10 @@ class PostgresBusProcessTest < Minitest::Test
     skip "fork is not available on this platform" if stdout.include?("PROBE skip=fork")
 
     assert status.success?, stdout
-    match = stdout.match(/PROBE status=(-?\d+) ok=(-?\d+) listening=(true|false)/)
-    assert match, "expected PROBE status line in:\n#{stdout}"
-    assert_equal match[2], match[1], "parent listen socket status after child exit:\n#{stdout}"
+    match = stdout.match(/PROBE delivered=(.+) id=(.+) listening=(true|false)/)
+    assert match, "expected PROBE delivered line in:\n#{stdout}"
+    assert_equal "recording updated", match[1]
+    assert_equal "9", match[2]
     assert_equal "true", match[3], "parent should still be listening:\n#{stdout}"
   ensure
     FileUtils.rm_f(script) if defined?(script) && script

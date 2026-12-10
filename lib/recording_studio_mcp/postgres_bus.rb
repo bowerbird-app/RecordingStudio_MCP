@@ -48,9 +48,7 @@ module RecordingStudioMcp
 
     # True when config.events_enabled is on. The env flag still overrides start.
     def needed?
-      RecordingStudioMcp.configuration.events_enabled == true
-    rescue StandardError
-      false
+      events_wanted?
     end
 
     def publish(event_name:, recording_id: nil, actor: nil)
@@ -157,6 +155,13 @@ module RecordingStudioMcp
       nil
     end
     private_class_method :load_actor
+
+    def events_wanted?
+      RecordingStudioMcp.configuration.events_enabled == true
+    rescue StandardError
+      false
+    end
+    private_class_method :events_wanted?
 
     def env_start_override
       flag = ENV.fetch(START_ENV, nil)&.strip&.downcase
@@ -369,7 +374,8 @@ module RecordingStudioMcp
     # Dedicated PG socket from the same db config. Not a request-pool checkout.
     def open_listen_connection
       require "pg" unless defined?(PG)
-      ListenSocket.connect(listen_pg_params)
+      config = ActiveRecord::Base.connection_db_config.configuration_hash
+      ListenSocket.connect(ListenSocket.params_for(config))
     end
 
     # Real clock, not monotonic_now: reconnect tests stub that helper.
@@ -449,16 +455,6 @@ module RecordingStudioMcp
     end
     private_class_method :disconnect_listen_connection
 
-    def listen_pg_params
-      hash = ActiveRecord::Base.connection_db_config.configuration_hash.compact
-      params = hash.dup
-      params[:user] = params.delete(:username) if params[:username]
-      params[:dbname] = params.delete(:database) if params[:database]
-      valid = PG::Connection.conndefaults_hash.keys + [:requiressl]
-      params.slice(*valid)
-    end
-    private_class_method :listen_pg_params
-
     def listen_recoverable_error?(error)
       return true if error.is_a?(IOError)
       return true if defined?(PG::Error) && error.is_a?(PG::Error)
@@ -494,6 +490,21 @@ module RecordingStudioMcp
         require "pg" unless defined?(PG)
         new(PG.connect(**params))
       end
+
+      def self.params_for(config_hash)
+        require "pg" unless defined?(PG)
+        mapped = libpq_aliases(config_hash)
+        mapped.slice(*(PG::Connection.conndefaults_hash.keys + [:requiressl]))
+      end
+
+      def self.libpq_aliases(config_hash)
+        params = {}
+        config_hash.to_h.compact.each { |key, value| params[key.to_sym] = value }
+        params[:user] = params.delete(:username) if params[:username]
+        params[:dbname] = params.delete(:database) if params[:database]
+        params
+      end
+      private_class_method :libpq_aliases
 
       def initialize(raw)
         @raw = raw
