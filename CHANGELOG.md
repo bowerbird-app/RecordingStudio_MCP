@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.3] - 2026-12-10
+
+### Fixed
+- Resource list params keep lookup input-contract keys (`recording_id` on `list_lists`) so membership fields such as `contains` and `editable` stay on the records. Unknown keys are still dropped.
+
+### Upgrade notes
+- Bump to `0.56.3`. Previous version is `0.56.2`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.56.2] - 2026-12-10
 
 ### Fixed
@@ -1659,7 +1667,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...HEAD
+[0.56.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...v0.56.3
 [0.56.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...v0.56.2
 [0.56.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...v0.56.1
 [0.56.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.55.0...v0.56.0
