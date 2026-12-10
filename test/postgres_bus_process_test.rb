@@ -229,7 +229,7 @@ class PostgresBusProcessTest < Minitest::Test
     FileUtils.rm_f(script) if defined?(script) && script
   end
 
-  def test_server_like_boot_skips_postgres_bus_when_events_and_notifications_are_off
+  def test_server_like_boot_skips_postgres_bus_when_events_are_off
     script = File.join(DUMMY_ROOT, "tmp/postgres_bus_events_off_probe.rb")
     FileUtils.mkdir_p(File.dirname(script))
     File.write(script, <<~RUBY)
@@ -242,7 +242,6 @@ class PostgresBusProcessTest < Minitest::Test
 
       RecordingStudioMcp::PostgresBus.stop!
       RecordingStudioMcp.configuration.events_enabled = false
-      Object.send(:remove_const, :RecordingStudioNotifications) if defined?(RecordingStudioNotifications)
       ActiveRecord::Base.connection.select_value("SELECT 1")
       RecordingStudioMcp::PostgresBus.start!
       bus = RecordingStudioMcp::PostgresBus

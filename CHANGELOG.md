@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.56.2] - 2026-12-10
 
 ### Fixed
-- Postgres bus `start!` runs only when `config.events_enabled` is on or Recording Studio Notifications is loaded, unless `RECORDING_STUDIO_MCP_POSTGRES_BUS` forces it on (`1`) or off (`0`). GET and `subscriptions/listen` already return `405`, so a host with both off no longer holds a LISTEN socket.
+- Postgres bus `start!` runs only when `config.events_enabled` is on, unless `RECORDING_STUDIO_MCP_POSTGRES_BUS` forces it on (`1`) or off (`0`). Loading Notifications does not start the bus. GET and `subscriptions/listen` already return `405`, so a host with events off no longer holds a LISTEN socket.
 - LISTEN uses a dedicated Postgres connection from the same database config. It does not check a connection out of the Active Record request pool. A forked child drops an inherited listen socket without finishing it, so Puma preload cannot close the parent's backend.
 
 ### Upgrade notes

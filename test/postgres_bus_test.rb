@@ -132,20 +132,18 @@ class PostgresBusTest < Minitest::Test
     end
   end
 
-  def test_start_allowed_is_false_when_events_and_notifications_are_off
+  def test_start_allowed_is_false_when_events_are_off
     ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
 
     with_events_enabled(false) do
-      hide_notifications do
-        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
-          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
-            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
-              refute RecordingStudioMcp::PostgresBus.needed?
-              refute RecordingStudioMcp::PostgresBus.start_allowed?
-              RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
-                RecordingStudioMcp::PostgresBus.start!
-                refute RecordingStudioMcp::PostgresBus.listening?
-              end
+      RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+        RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+            refute RecordingStudioMcp::PostgresBus.needed?
+            refute RecordingStudioMcp::PostgresBus.start_allowed?
+            RecordingStudioMcp::PostgresBus.stub(:enabled?, true) do
+              RecordingStudioMcp::PostgresBus.start!
+              refute RecordingStudioMcp::PostgresBus.listening?
             end
           end
         end
@@ -157,30 +155,11 @@ class PostgresBusTest < Minitest::Test
     ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
 
     with_events_enabled(true) do
-      hide_notifications do
-        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
-          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
-            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
-              assert RecordingStudioMcp::PostgresBus.needed?
-              assert RecordingStudioMcp::PostgresBus.start_allowed?
-            end
-          end
-        end
-      end
-    end
-  end
-
-  def test_start_allowed_is_true_when_notifications_are_present
-    ENV.delete(RecordingStudioMcp::PostgresBus::START_ENV)
-
-    with_events_enabled(false) do
-      with_notifications_constant do
-        RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
-          RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
-            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
-              assert RecordingStudioMcp::PostgresBus.needed?
-              assert RecordingStudioMcp::PostgresBus.start_allowed?
-            end
+      RecordingStudioMcp::PostgresBus.stub(:rails_console?, false) do
+        RecordingStudioMcp::PostgresBus.stub(:rake_task?, false) do
+          RecordingStudioMcp::PostgresBus.stub(:rails_runner?, false) do
+            assert RecordingStudioMcp::PostgresBus.needed?
+            assert RecordingStudioMcp::PostgresBus.start_allowed?
           end
         end
       end
@@ -233,17 +212,15 @@ class PostgresBusTest < Minitest::Test
     end
   end
 
-  def test_env_flag_forces_start_when_events_and_notifications_are_off
+  def test_env_flag_forces_start_when_events_are_off
     ENV[RecordingStudioMcp::PostgresBus::START_ENV] = "1"
 
     with_events_enabled(false) do
-      hide_notifications do
-        RecordingStudioMcp::PostgresBus.stub(:rails_console?, true) do
-          RecordingStudioMcp::PostgresBus.stub(:rake_task?, true) do
-            RecordingStudioMcp::PostgresBus.stub(:rails_runner?, true) do
-              refute RecordingStudioMcp::PostgresBus.needed?
-              assert RecordingStudioMcp::PostgresBus.start_allowed?
-            end
+      RecordingStudioMcp::PostgresBus.stub(:rails_console?, true) do
+        RecordingStudioMcp::PostgresBus.stub(:rake_task?, true) do
+          RecordingStudioMcp::PostgresBus.stub(:rails_runner?, true) do
+            refute RecordingStudioMcp::PostgresBus.needed?
+            assert RecordingStudioMcp::PostgresBus.start_allowed?
           end
         end
       end
@@ -705,28 +682,5 @@ class PostgresBusTest < Minitest::Test
     yield
   ensure
     RecordingStudioMcp.configuration.events_enabled = previous
-  end
-
-  def hide_notifications
-    stored = defined?(RecordingStudioNotifications) ? RecordingStudioNotifications : :absent
-    Object.send(:remove_const, :RecordingStudioNotifications) if stored != :absent
-    yield
-  ensure
-    if stored != :absent && !defined?(RecordingStudioNotifications)
-      Object.const_set(:RecordingStudioNotifications, stored)
-    elsif stored == :absent && defined?(RecordingStudioNotifications)
-      Object.send(:remove_const, :RecordingStudioNotifications)
-    end
-  end
-
-  def with_notifications_constant
-    created = false
-    unless defined?(RecordingStudioNotifications)
-      Object.const_set(:RecordingStudioNotifications, Module.new)
-      created = true
-    end
-    yield
-  ensure
-    Object.send(:remove_const, :RecordingStudioNotifications) if created && defined?(RecordingStudioNotifications)
   end
 end

@@ -5,7 +5,7 @@ require "json"
 module RecordingStudioMcp
   # Cross-process MCP subscription fan-out via Postgres LISTEN/NOTIFY.
   #
-  # The listen thread starts only when MCP events or Notifications are on, and
+  # The listen thread starts only when config.events_enabled is on, and
   # only in long-lived server or worker processes. Rake tasks, rails console,
   # and rails runner skip it unless RECORDING_STUDIO_MCP_POSTGRES_BUS=1 is set.
   # Set that same variable to 0 to force the bus off. LISTEN uses a dedicated
@@ -46,9 +46,11 @@ module RecordingStudioMcp
       !(rails_console? || rake_task? || rails_runner?)
     end
 
-    # True when webhook events or the Notifications gem can use this bus.
+    # True when config.events_enabled is on. The env flag still overrides start.
     def needed?
-      events_wanted? || notifications_wanted?
+      RecordingStudioMcp.configuration.events_enabled == true
+    rescue StandardError
+      false
     end
 
     def publish(event_name:, recording_id: nil, actor: nil)
@@ -155,18 +157,6 @@ module RecordingStudioMcp
       nil
     end
     private_class_method :load_actor
-
-    def events_wanted?
-      RecordingStudioMcp.configuration.events_enabled == true
-    rescue StandardError
-      false
-    end
-    private_class_method :events_wanted?
-
-    def notifications_wanted?
-      defined?(RecordingStudioNotifications).present?
-    end
-    private_class_method :notifications_wanted?
 
     def env_start_override
       flag = ENV.fetch(START_ENV, nil)&.strip&.downcase
