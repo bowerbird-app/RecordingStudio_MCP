@@ -163,10 +163,34 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 0, posts.size
   end
 
-  test "a failed enqueue is delivered after recovery" do
+  test "a stuck row followed by one new event posts once" do
     RecordingStudioMcp.configuration.event_coalesce_window = 2.seconds
     subscribe_inbox(subscribe_headers)
-    boom = lambda do |**|
+    RecordingStudioMcp.notify_inbox_changed(actor: @user)
+    window = RecordingStudioMcp::EventDeliveryWindow.first
+    assert window
+    clear_enqueued_jobs
+    window.update_columns(
+      job_scheduled: true,
+      claim_token: nil,
+      claimed_at: nil,
+      updated_at: 1.minute.ago
+    )
+
+    posts = stub_successful_posts do
+      RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: 1.minute.from_now)
+    end
+
+    assert_equal 1, posts.size
+    assert_equal true, posts.last.dig("data", "changed")
+    assert_operator posts.last.dig("data", "count"), :>=, 2
+  end
+
+  test "a raising enqueue leaves job_scheduled false" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 2.seconds
+    subscribe_inbox(subscribe_headers)
+    boom = lambda do |*|
       raise "enqueue failed"
     end
     raiser = Object.new
@@ -175,7 +199,7 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     original_set = RecordingStudioMcp::DeliverEventWebhookJob.method(:set)
     begin
       RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:perform_later, &boom)
-      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:set) { |**| raiser }
+      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:set) { |*| raiser }
       error = assert_raises(RuntimeError) do
         RecordingStudioMcp.notify_inbox_changed(actor: @user)
       end
@@ -188,17 +212,7 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     window = RecordingStudioMcp::EventDeliveryWindow.first
     assert window
     assert_operator window.event_count, :>=, 1
-    assert window.job_scheduled
-
-    posts = []
-    travel 3.seconds do
-      posts = stub_successful_posts do
-        RecordingStudioMcp::EventDeliveryWindow.schedule_pending!
-        perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current)
-      end
-    end
-    assert_equal 1, posts.size
-    assert_equal true, posts.last.dig("data", "changed")
+    refute window.job_scheduled
   end
 
   test "several threads absorbing at once yield only one schedule" do

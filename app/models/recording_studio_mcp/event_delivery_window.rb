@@ -18,7 +18,7 @@ module RecordingStudioMcp
     def self.absorb(**args)
       return :immediate unless table_available?
 
-      transaction { decide_schedule(record_locked(**args)) }
+      transaction { absorb_locked(**args) }
     end
 
     def self.take_for_job(subscription_id)
@@ -52,21 +52,22 @@ module RecordingStudioMcp
       self.actor_id = actor_id if actor_id.present?
     end
 
-    def self.record_locked(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
+    def self.absorb_locked(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
       row = locked_row(subscription_id)
+      stale = recoverable_row?(row)
       row.record_event!(
         event_id: event_id,
         recording_id: recording_id,
         actor_type: actor_type,
         actor_id: actor_id
       )
-      row
+      decide_schedule(row, stale: stale)
     end
-    private_class_method :record_locked
+    private_class_method :absorb_locked
 
-    def self.decide_schedule(row)
-      return :pending if row.job_scheduled
+    def self.decide_schedule(row, stale: false)
       return :paused unless EventDeliverySetting.deliveries_enabled?
+      return :pending if row.job_scheduled && !stale
 
       row.update!(job_scheduled: true)
       :schedule

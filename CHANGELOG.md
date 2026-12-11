@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `events/subscribe` with `delivery.mode` other than `webhook` (including `poll`) returns JSON-RPC `-32602` that names the unsupported mode and that webhook is supported. That check runs before the signing secret, so a poll subscribe is not reported as an invalid secret.
-- A delivery window marked `job_scheduled` with pending events and no live claim is recovered after the coalesce window if the job was never enqueued.
+- A delivery window marked `job_scheduled` with pending events and no live claim is recovered on the next event after the coalesce window if the job was never enqueued. A failed enqueue leaves `job_scheduled` false.
 
 ### Upgrade notes
 - Bump to `0.57.0`. Previous version is `0.56.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. See [UPGRADING.md](UPGRADING.md).

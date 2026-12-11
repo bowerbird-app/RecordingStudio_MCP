@@ -8,7 +8,7 @@ Webhook bursts for one subscription wait `config.event_coalesce_window` (default
 
 Each subscription may POST `config.event_deliveries_per_subscription` times per `config.event_delivery_period` (defaults `12` and `1.minute`). Further jobs wait on `recording_studio_mcp_events` until the period resets. They are not dropped. `0` disables the cap.
 
-`config.events_enabled` still turns the feature off at boot. To pause POSTs without a restart or deploy, `RecordingStudioMcp::EventDeliverySwitch.disable!`. `enable!` starts pending bursts again. MCP admin shows Sending, Paused, or Off at boot. GET and `subscriptions/listen` still return `405`.
+`config.events_enabled` still turns the feature off at boot. To pause POSTs without a restart or deploy, `RecordingStudioMcp::EventDeliverySwitch.disable!`. `enable!` starts pending bursts again. A later event after the coalesce wait also re-queues a window whose job never ran. A failed enqueue leaves that window unscheduled. MCP admin shows Sending, Paused, or Off at boot. GET and `subscriptions/listen` still return `405`.
 
 ## 0.56.3
 

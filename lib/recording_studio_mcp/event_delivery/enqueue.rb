@@ -6,12 +6,10 @@ module RecordingStudioMcp
       module_function
 
       def call(**args)
-        unless EventDeliveryWindow.table_available?
-          perform(args, wait: 0)
-          return
-        end
+        return perform(args, wait: 0) unless EventDeliveryWindow.table_available?
 
-        dispatch(EventDeliveryWindow.absorb(**args), args)
+        result = EventDeliveryWindow.absorb(**args)
+        dispatch(result, args)
       end
 
       def follow_up(row)
@@ -31,6 +29,9 @@ module RecordingStudioMcp
         when :paused, :pending then nil
         else perform(args, wait: 0)
         end
+      rescue StandardError
+        EventDeliveryWindow.unschedule(args[:subscription_id]) if result == :schedule
+        raise
       end
       private_class_method :dispatch
 
