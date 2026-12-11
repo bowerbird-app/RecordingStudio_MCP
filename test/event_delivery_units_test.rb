@@ -23,6 +23,9 @@ unless RecordingStudioMcp.const_defined?(:EventDeliveryWindow)
   window_class.const_set(:MAX_EVENT_IDS, 20)
   RecordingStudioMcp.const_set(:EventDeliveryWindow, window_class)
 end
+unless RecordingStudioMcp::EventDeliveryWindow.const_defined?(:MAX_EVENT_IDS)
+  RecordingStudioMcp::EventDeliveryWindow.const_set(:MAX_EVENT_IDS, 20)
+end
 unless RecordingStudioMcp.const_defined?(:EventDeliverySetting)
   RecordingStudioMcp.const_set(
     :EventDeliverySetting,
@@ -57,6 +60,35 @@ class EventDeliveryUnitsTest < Minitest::Test
     def update!(attrs)
       attrs.each { |key, value| send(:"#{key}=", value) }
       self
+    end
+
+    def with_lock
+      yield
+    end
+  end
+
+  class ReloadingRow < FakeRow
+    def initialize(store)
+      @store = store
+      super(**store.slice(*FakeRow.members))
+    end
+
+    def with_lock
+      copy_from_store
+      yield
+    end
+
+    def save!
+      FakeRow.members.each { |key| @store[key] = send(key) }
+      self
+    end
+
+    private
+
+    def copy_from_store
+      FakeRow.members.each do |key|
+        send(:"#{key}=", @store[key]) if @store.key?(key)
+      end
     end
   end
 
@@ -196,6 +228,69 @@ class EventDeliveryUnitsTest < Minitest::Test
     assert_nil row.claim_token
     assert_equal 0, row.event_count
     refute row.job_scheduled
+  end
+
+  def test_mark_posted_keeps_events_absorbed_after_the_claim
+    store = {
+      event_count: 1,
+      event_ids: %w[a],
+      latest_event_id: "a",
+      claim_token: nil,
+      claimed_at: nil,
+      snapshot_count: 0,
+      snapshot_event_ids: [],
+      rate_period_started_at: nil,
+      rate_delivery_count: 0,
+      job_scheduled: true
+    }
+    row = ReloadingRow.new(store)
+    claim = RecordingStudioMcp::EventDelivery::Claim.new(row)
+    RecordingStudioMcp::EventDeliverySetting.stub(:deliveries_enabled?, true) do
+      RecordingStudioMcp.configuration.event_deliveries_per_subscription = 12
+      taken = claim.take
+      assert_equal row, taken
+    end
+    store[:event_count] = 2
+    store[:event_ids] = %w[a b]
+    store[:latest_event_id] = "b"
+
+    extra = claim.mark_posted!
+
+    assert_equal 1, extra
+    assert_equal 1, store[:event_count]
+    assert_equal %w[b], store[:event_ids]
+    assert store[:job_scheduled]
+    assert_nil store[:claim_token]
+  ensure
+    RecordingStudioMcp.configuration.event_deliveries_per_subscription = 12
+  end
+
+  def test_rate_limited_take_keeps_pending_events_and_stays_scheduled
+    row = FakeRow.new(
+      event_count: 2,
+      event_ids: %w[c d],
+      claim_token: nil,
+      claimed_at: nil,
+      job_scheduled: false,
+      rate_period_started_at: Time.current,
+      rate_delivery_count: 12
+    )
+    RecordingStudioMcp.configuration.event_deliveries_per_subscription = 12
+    RecordingStudioMcp.configuration.event_delivery_period = 1.minute
+    taken = nil
+    RecordingStudioMcp::EventDeliverySetting.stub(:deliveries_enabled?, true) do
+      taken = RecordingStudioMcp::EventDelivery::Claim.new(row).take
+    end
+
+    assert_equal :defer, taken.first
+    assert_operator taken.last, :>, 0
+    assert_equal 2, row.event_count
+    assert_equal %w[c d], row.event_ids
+    assert row.job_scheduled
+    assert_nil row.claim_token
+  ensure
+    RecordingStudioMcp.configuration.event_deliveries_per_subscription = 12
+    RecordingStudioMcp.configuration.event_delivery_period = 1.minute
   end
 
   def test_claim_release_clears_a_token

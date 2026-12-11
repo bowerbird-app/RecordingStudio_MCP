@@ -44,8 +44,11 @@ module RecordingStudioMcp
       end
 
       def defer(wait)
-        seconds = [wait.to_i, 1].max
-        DeliverEventWebhookJob.set(wait: seconds).perform_later(**@args)
+        delay = [wait.to_f, 1].max
+        DeliverEventWebhookJob.set(wait: delay).perform_later(**@args)
+      rescue StandardError
+        EventDeliveryWindow.unschedule(@subscription.id)
+        raise
       end
 
       def post(recording_id, event_id, count: nil, event_ids: nil)
