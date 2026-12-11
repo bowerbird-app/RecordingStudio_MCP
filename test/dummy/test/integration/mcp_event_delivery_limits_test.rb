@@ -89,6 +89,102 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 1, posts.size
   end
 
+  test "events absorbed while a capped POST is in flight are delivered after the period" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 0.seconds
+    RecordingStudioMcp.configuration.event_deliveries_per_subscription = 1
+    RecordingStudioMcp.configuration.event_delivery_period = 1.minute
+    created = subscribe_inbox(subscribe_headers)
+    subscription_id = created["id"]
+    actor_id = @user.id.to_s
+    posts = []
+    absorbed = false
+    original = RecordingStudioMcp::CallbackHttp.method(:post)
+    http_ok = method(:ok_http_response)
+    RecordingStudioMcp::CallbackHttp.define_singleton_method(:post) do |_url, body:, headers:|
+      posts << JSON.parse(body)
+      unless absorbed
+        absorbed = true
+        2.times do |index|
+          RecordingStudioMcp::EventDeliveryWindow.absorb(
+            subscription_id: subscription_id,
+            event_id: "evt_capped_#{index}",
+            actor_type: "User",
+            actor_id: actor_id
+          )
+        end
+      end
+      http_ok.call
+    end
+    begin
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current) do
+        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      end
+    ensure
+      RecordingStudioMcp::CallbackHttp.define_singleton_method(:post, original)
+    end
+
+    assert_equal 1, posts.size
+    window = RecordingStudioMcp::EventDeliveryWindow.find(subscription_id)
+    assert_equal 2, window.event_count
+    assert_includes window.event_ids, "evt_capped_0"
+    assert_includes window.event_ids, "evt_capped_1"
+
+    later = []
+    travel 1.minute + 1.second do
+      later = stub_successful_posts do
+        perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current)
+      end
+    end
+
+    assert_equal 1, later.size
+    assert_equal 2, later.last.dig("data", "count")
+    assert_includes later.last.dig("data", "event_ids"), "evt_capped_0"
+    assert_includes later.last.dig("data", "event_ids"), "evt_capped_1"
+    covered = posts.sum { |payload| payload.dig("data", "count").to_i } +
+              later.sum { |payload| payload.dig("data", "count").to_i }
+    assert_equal 3, covered
+  end
+
+  test "an event absorbed between claim and POST is delivered on a follow-up POST" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 0.seconds
+    created = subscribe_inbox(subscribe_headers)
+    subscription_id = created["id"]
+    actor_id = @user.id.to_s
+    posts = []
+    absorbed = false
+    original = RecordingStudioMcp::CallbackHttp.method(:post)
+    http_ok = method(:ok_http_response)
+    RecordingStudioMcp::CallbackHttp.define_singleton_method(:post) do |_url, body:, headers:|
+      posts << JSON.parse(body)
+      unless absorbed
+        absorbed = true
+        RecordingStudioMcp::EventDeliveryWindow.absorb(
+          subscription_id: subscription_id,
+          event_id: "evt_during_dispatch",
+          actor_type: "User",
+          actor_id: actor_id
+        )
+      end
+      http_ok.call
+    end
+    begin
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current) do
+        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      end
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current)
+    ensure
+      RecordingStudioMcp::CallbackHttp.define_singleton_method(:post, original)
+    end
+
+    counts = posts.map { |payload| payload.dig("data", "count").to_i }
+    ids = posts.flat_map { |payload| Array(payload.dig("data", "event_ids")) }
+    assert_equal 2, counts.sum
+    assert_includes ids, "evt_during_dispatch"
+    assert_equal 2, posts.size
+    window = RecordingStudioMcp::EventDeliveryWindow.find(subscription_id)
+    assert_equal 0, window.event_count
+  end
+
   test "the runtime switch stops enqueue and POST, then resumes" do
     RecordingStudioMcp.configuration.event_coalesce_window = 0.seconds
     headers = subscribe_headers

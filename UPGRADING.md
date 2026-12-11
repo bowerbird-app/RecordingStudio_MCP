@@ -1,5 +1,13 @@
 # Upgrading Recording Studio MCP
 
+## 0.57.1
+
+Previous version is `0.57.0`. No MCP migration.
+
+A delivery job that hits `event_deliveries_per_subscription` for the period leaves those events on the window and stays scheduled until the period opens. They are not dropped.
+
+An event that arrives after the coalesce wait, while the job is claiming or POSTing, is either in that POST or stays pending and gets a follow-up POST. `mark_posted!` reloads the window under lock so a concurrent absorb is not overwritten.
+
 ## 0.57.0
 
 Previous version is `0.56.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. That adds `recording_studio_mcp_event_delivery_settings` and `recording_studio_mcp_event_delivery_windows`. Until those tables exist, deliveries enqueue one job per event as in `0.56.3`.

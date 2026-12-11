@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-11
+
+### Fixed
+- A webhook job that hits the per-subscription delivery cap keeps pending events on the window and stays scheduled. The follow-up job POSTs after `event_delivery_period` opens. Rate-capped events are not cleared.
+- Events absorbed after a burst is claimed, including in the gap before the HTTP POST, stay on the window. `mark_posted!` reloads under the row lock, keeps those extras, and enqueues a follow-up POST. They are not dropped from `count` / `event_ids`.
+
+### Upgrade notes
+- Bump to `0.57.1`. Previous version is `0.57.0`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.57.0] - 2026-12-11
 
 ### Added
@@ -1682,7 +1691,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.1...HEAD
+[0.57.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...v0.57.1
 [0.57.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...v0.57.0
 [0.56.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...v0.56.3
 [0.56.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...v0.56.2

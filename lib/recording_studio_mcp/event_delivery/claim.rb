@@ -26,7 +26,10 @@ module RecordingStudioMcp
         return :paused unless EventDeliverySetting.deliveries_enabled?
 
         wait = RateCap.new(@row).wait
-        return [:defer, wait] if wait&.positive?
+        if wait&.positive?
+          keep_scheduled!
+          return [:defer, wait]
+        end
 
         apply!
         @row
@@ -48,17 +51,38 @@ module RecordingStudioMcp
       end
 
       def mark_posted!
+        extra = 0
+        locked { extra = finish_post! }
+        extra
+      end
+
+      private
+
+      def keep_scheduled!
+        return if @row.job_scheduled
+
+        @row.job_scheduled = true
+        @row.save!
+      end
+
+      def locked(&block)
+        if @row.respond_to?(:with_lock)
+          @row.with_lock(&block)
+        else
+          block.call
+        end
+      end
+
+      def finish_post!
         extra = @row.event_count.to_i - @row.snapshot_count.to_i
         @row.claim_token = nil
         @row.claimed_at = nil
         RateCap.new(@row).bump!
         keep_extra(extra)
-        @row.job_scheduled = false
+        @row.job_scheduled = extra.positive?
         @row.save!
         extra
       end
-
-      private
 
       def keep_extra(extra)
         if extra.positive?

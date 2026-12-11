@@ -36,6 +36,9 @@ unless RecordingStudioMcp.const_defined?(:EventDeliveryWindow)
     end
   )
 end
+unless RecordingStudioMcp::EventDeliveryWindow.const_defined?(:MAX_EVENT_IDS)
+  RecordingStudioMcp::EventDeliveryWindow.const_set(:MAX_EVENT_IDS, 20)
+end
 require File.expand_path("../app/jobs/recording_studio_mcp/deliver_event_webhook_job", __dir__)
 
 class DeliverEventWebhookJobTest < Minitest::Test
