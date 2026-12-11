@@ -32,7 +32,9 @@ module DummyMcpIsolation
     config.instance_variable_set(:@types, @captured_mcp_types.dup)
     config.instance_variable_set(:@mcp_skills, @captured_mcp_skills.dup)
     config.instance_variable_set(:@servers, @captured_mcp_servers.dup)
+    config.events_enabled = true
     config.catalogs.invalidate!
+    RecordingStudioMcp::EventDeliverySetting.reset_cache! if defined?(RecordingStudioMcp::EventDeliverySetting)
   end
 end
 

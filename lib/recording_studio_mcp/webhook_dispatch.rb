@@ -69,44 +69,9 @@ module RecordingStudioMcp
     end
     private_class_method :enqueue_inbox
 
-    def queue_delivery(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
-      args = {
-        subscription_id: subscription_id,
-        recording_id: recording_id,
-        event_id: event_id,
-        actor_type: actor_type,
-        actor_id: actor_id
-      }.compact
-      window = delivery_window_class
-      unless window
-        enqueue_job(args, wait: 0)
-        return
-      end
-
-      result = window.absorb(**args)
-      case result
-      when :immediate, :schedule
-        wait = result == :schedule ? window.coalesce_wait : 0
-        enqueue_job(args, wait: wait)
-      when :paused, :pending
-        nil
-      else
-        enqueue_job(args, wait: 0)
-      end
+    def queue_delivery(**args)
+      EventDelivery::Enqueue.call(**args.compact)
     end
-
-    def delivery_window_class
-      RecordingStudioMcp.const_get(:EventDeliveryWindow)
-    rescue NameError
-      nil
-    end
-    private_class_method :delivery_window_class
-
-    def enqueue_job(args, wait:)
-      job = DeliverEventWebhookJob
-      wait.to_i.positive? ? job.set(wait: wait).perform_later(**args) : job.perform_later(**args)
-    end
-    private_class_method :enqueue_job
 
     def body_for(subscription:, event_id:, recording_id: nil, count: nil, event_ids: nil)
       return if subscription.nil?

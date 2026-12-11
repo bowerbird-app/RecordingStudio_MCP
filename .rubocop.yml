@@ -28,8 +28,6 @@ Metrics/ClassLength:
     - 'lib/recording_studio_mcp/connection.rb'
     - 'lib/recording_studio_mcp/event_rpc.rb'
     - 'app/controllers/recording_studio_mcp/mcp_controller.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
 
 Metrics/ModuleLength:
   Exclude:
@@ -51,14 +49,11 @@ Metrics/MethodLength:
     - 'lib/recording_studio_mcp/callback_url.rb'
     - 'lib/recording_studio_mcp/callback_verifier.rb'
     - 'lib/recording_studio_mcp/configuration.rb'
-    - 'lib/recording_studio_mcp/configuration/defaults.rb'
     - 'lib/recording_studio_mcp/webhook_delivery.rb'
     - 'lib/recording_studio_mcp/webhook_dispatch.rb'
     - 'lib/recording_studio_mcp/json_object_schema.rb'
     - 'lib/recording_studio_mcp/events.rb'
     - 'lib/recording_studio_mcp/postgres_bus.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
 
 Metrics/AbcSize:
   Exclude:
@@ -70,8 +65,6 @@ Metrics/AbcSize:
     - 'lib/recording_studio_mcp/callback_http.rb'
     - 'lib/recording_studio_mcp/callback_url.rb'
     - 'lib/recording_studio_mcp/webhook_dispatch.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
 
 Metrics/CyclomaticComplexity:
   Exclude:
@@ -80,25 +73,18 @@ Metrics/CyclomaticComplexity:
     - 'lib/recording_studio_mcp/callback_url.rb'
     - 'lib/recording_studio_mcp/json_object_schema.rb'
     - 'lib/recording_studio_mcp/webhook_dispatch.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
 
 Metrics/PerceivedComplexity:
   Exclude:
     - 'test/**/*'
     - 'lib/recording_studio_mcp/event_rpc.rb'
     - 'lib/recording_studio_mcp/webhook_dispatch.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
 
 Metrics/ParameterLists:
   Exclude:
     - 'lib/recording_studio_mcp/event_rpc.rb'
     - 'lib/recording_studio_mcp/dispatcher/contexts.rb'
     - 'lib/recording_studio_mcp/dispatcher/capability.rb'
-    - 'lib/recording_studio_mcp/webhook_dispatch.rb'
-    - 'app/jobs/recording_studio_mcp/deliver_event_webhook_job.rb'
-    - 'app/models/recording_studio_mcp/event_delivery_window.rb'
 
 Lint/EmptyBlock:
   Exclude:

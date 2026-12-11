@@ -14,6 +14,28 @@ unless RecordingStudioMcp.const_defined?(:EventSubscription)
     end
   )
 end
+unless RecordingStudioMcp.const_defined?(:EventDeliveryWindow)
+  RecordingStudioMcp.const_set(
+    :EventDeliveryWindow,
+    Class.new do
+      def self.table_available?
+        false
+      end
+
+      def self.discard_pending(*)
+        nil
+      end
+
+      def self.take_for_job(*)
+        :legacy
+      end
+
+      def self.unschedule(*)
+        nil
+      end
+    end
+  )
+end
 require File.expand_path("../app/jobs/recording_studio_mcp/deliver_event_webhook_job", __dir__)
 
 class DeliverEventWebhookJobTest < Minitest::Test

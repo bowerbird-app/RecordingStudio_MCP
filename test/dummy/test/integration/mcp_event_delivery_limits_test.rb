@@ -15,6 +15,8 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     Dummy::McpEventInbox.clear!
     RecordingStudioMcp::CallbackVerifier.reset_cache!
     ActiveJob::Base.queue_adapter = :test
+    RecordingStudioMcp.configuration.events_enabled = true
+    RecordingStudioMcp::EventDeliverySetting.reset_cache!
     RecordingStudioMcp::EventDeliveryWindow.delete_all if RecordingStudioMcp::EventDeliveryWindow.table_available?
     RecordingStudioMcp::EventDeliverySetting.delete_all if RecordingStudioMcp::EventDeliverySetting.table_available?
     @previous = capture_delivery_config
@@ -159,6 +161,78 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
       )
     end
     assert_equal 0, posts.size
+  end
+
+  test "a failed enqueue is delivered after recovery" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 2.seconds
+    subscribe_inbox(subscribe_headers)
+    boom = lambda do |**|
+      raise "enqueue failed"
+    end
+    raiser = Object.new
+    raiser.define_singleton_method(:perform_later, &boom)
+    original_later = RecordingStudioMcp::DeliverEventWebhookJob.method(:perform_later)
+    original_set = RecordingStudioMcp::DeliverEventWebhookJob.method(:set)
+    begin
+      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:perform_later, &boom)
+      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:set) { |**| raiser }
+      error = assert_raises(RuntimeError) do
+        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      end
+      assert_equal "enqueue failed", error.message
+    ensure
+      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:perform_later, original_later)
+      RecordingStudioMcp::DeliverEventWebhookJob.define_singleton_method(:set, original_set)
+    end
+
+    window = RecordingStudioMcp::EventDeliveryWindow.first
+    assert window
+    assert_operator window.event_count, :>=, 1
+    assert window.job_scheduled
+
+    posts = []
+    travel 3.seconds do
+      posts = stub_successful_posts do
+        RecordingStudioMcp::EventDeliveryWindow.schedule_pending!
+        perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current)
+      end
+    end
+    assert_equal 1, posts.size
+    assert_equal true, posts.last.dig("data", "changed")
+  end
+
+  test "several threads absorbing at once yield only one schedule" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 2.seconds
+    created = subscribe_inbox(subscribe_headers)
+    subscription_id = created["id"]
+    mutex = Mutex.new
+    ready = ConditionVariable.new
+    waiting = 0
+    results = Queue.new
+
+    threads = 8.times.map do |index|
+      Thread.new do
+        mutex.synchronize do
+          waiting += 1
+          ready.broadcast
+          ready.wait(mutex) while waiting < 8
+        end
+        results << RecordingStudioMcp::EventDeliveryWindow.absorb(
+          subscription_id: subscription_id,
+          event_id: "evt_thread_#{index}",
+          actor_type: "User",
+          actor_id: @user.id.to_s
+        )
+      end
+    end
+    threads.each(&:join)
+
+    outcomes = Array.new(8) { results.pop }
+    assert_equal 1, outcomes.count(:schedule), outcomes.inspect
+    assert_equal 7, outcomes.count(:pending), outcomes.inspect
+    window = RecordingStudioMcp::EventDeliveryWindow.find(subscription_id)
+    assert_equal 8, window.event_count
+    assert window.job_scheduled
   end
 
   private

@@ -10,12 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.57.0] - 2026-12-11
 
 ### Added
-- MCP Events webhook delivery coalesces a burst of notices for the same subscription into one signed POST. `inbox.changed` payloads include `count` and the newest `event_ids`. The wait is `config.event_coalesce_window` (default 2 seconds).
+- MCP Events webhook delivery coalesces a burst of notices for the same subscription into one signed POST. `inbox.changed` payloads include `count` and the newest `event_ids`. `events/list` advertises those fields on `payloadSchema` (`required`: `changed`, `count`, `event_ids`). The wait is `config.event_coalesce_window` (default 2 seconds).
 - A per-subscription delivery cap (`config.event_deliveries_per_subscription`, default 12 per `config.event_delivery_period`, default 1 minute). Excess jobs wait on `recording_studio_mcp_events` and are not dropped. `0` means no cap.
 - A runtime delivery switch on a database row (`RecordingStudioMcp::EventDeliverySwitch.disable!` / `enable!`). Enqueue and POST both check it. Boot-time `config.events_enabled` still gates the feature. MCP admin shows Sending, Paused, or Off at boot.
 
 ### Fixed
 - `events/subscribe` with `delivery.mode` other than `webhook` (including `poll`) returns JSON-RPC `-32602` that names the unsupported mode and that webhook is supported. That check runs before the signing secret, so a poll subscribe is not reported as an invalid secret.
+- A delivery window marked `job_scheduled` with pending events and no live claim is recovered after the coalesce window if the job was never enqueued.
 
 ### Upgrade notes
 - Bump to `0.57.0`. Previous version is `0.56.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. See [UPGRADING.md](UPGRADING.md).

@@ -311,7 +311,7 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
 
   def issue_operations_token
     Current.actor = @user
-    _admin_root, admin_recording = create_admin_root_recording
+    _admin_root, admin_recording = create_admin_root_recording(name: "Ops Inbox #{SecureRandom.hex(4)}")
     admin_access = grant_or_bootstrap_access!(
       recording: admin_recording,
       actor: @user,
