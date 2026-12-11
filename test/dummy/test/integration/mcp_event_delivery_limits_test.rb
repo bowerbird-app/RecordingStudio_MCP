@@ -187,6 +187,41 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
     assert_operator posts.last.dig("data", "count"), :>=, 2
   end
 
+  test "an in-flight POST is not reclaimed as stale" do
+    RecordingStudioMcp.configuration.event_coalesce_window = 0.seconds
+    created = subscribe_inbox(subscribe_headers)
+    subscription_id = created["id"]
+    actor_id = @user.id.to_s
+    posts = []
+    in_flight = false
+    original = RecordingStudioMcp::CallbackHttp.method(:post)
+    travel_during_post = method(:travel)
+    http_ok = method(:ok_http_response)
+    RecordingStudioMcp::CallbackHttp.define_singleton_method(:post) do |_url, body:, headers:|
+      posts << JSON.parse(body)
+      next http_ok.call if in_flight
+
+      in_flight = true
+      travel_during_post.call(31.seconds)
+      RecordingStudioMcp::DeliverEventWebhookJob.perform_now(
+        subscription_id: subscription_id,
+        event_id: "evt_while_in_flight",
+        actor_type: "User",
+        actor_id: actor_id
+      )
+      http_ok.call
+    end
+    begin
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: Time.current) do
+        RecordingStudioMcp.notify_inbox_changed(actor: @user)
+      end
+    ensure
+      RecordingStudioMcp::CallbackHttp.define_singleton_method(:post, original)
+    end
+
+    assert_equal 1, posts.size
+  end
+
   test "a raising enqueue leaves job_scheduled false" do
     RecordingStudioMcp.configuration.event_coalesce_window = 2.seconds
     subscribe_inbox(subscribe_headers)
@@ -307,17 +342,22 @@ class McpEventDeliveryLimitsTest < ActionDispatch::IntegrationTest
   def stub_successful_posts
     posts = []
     original = RecordingStudioMcp::CallbackHttp.method(:post)
+    http_ok = method(:ok_http_response)
     RecordingStudioMcp::CallbackHttp.define_singleton_method(:post) do |_url, body:, headers:|
       posts << JSON.parse(body)
-      result = Net::HTTPOK.new("1.1", "200", "OK")
-      result.instance_variable_set(:@read, true)
-      result.define_singleton_method(:body) { "{}" }
-      result
+      http_ok.call
     end
     yield
     posts
   ensure
     RecordingStudioMcp::CallbackHttp.define_singleton_method(:post, original)
+  end
+
+  def ok_http_response
+    result = Net::HTTPOK.new("1.1", "200", "OK")
+    result.instance_variable_set(:@read, true)
+    result.define_singleton_method(:body) { "{}" }
+    result
   end
 
   def stub_local_callback

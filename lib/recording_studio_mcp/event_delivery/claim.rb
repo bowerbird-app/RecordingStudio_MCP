@@ -3,7 +3,7 @@
 module RecordingStudioMcp
   module EventDelivery
     class Claim
-      STALE = 30.seconds
+      STALE = ((CallbackHttp::TIMEOUT * 3) + CallbackHttp::TIMEOUT).seconds
 
       def initialize(row)
         @row = row

@@ -95,13 +95,33 @@ class EventDeliveryUnitsTest < Minitest::Test
     row = FakeRow.new(
       event_count: 1,
       claim_token: "tok",
-      claimed_at: 31.seconds.ago
+      claimed_at: (RecordingStudioMcp::EventDelivery::Claim::STALE + 1.second).ago
     )
     claim = RecordingStudioMcp::EventDelivery::Claim.new(row)
 
     assert claim.stale?
     refute claim.live?
     assert claim.pending?
+  end
+
+  def test_claim_younger_than_stale_is_not_taken_again
+    row = FakeRow.new(
+      event_count: 1,
+      claim_token: "tok",
+      claimed_at: 31.seconds.ago
+    )
+    claim = RecordingStudioMcp::EventDelivery::Claim.new(row)
+
+    refute claim.stale?
+    assert claim.live?
+    refute claim.pending?
+    assert_equal :empty, claim.take
+  end
+
+  def test_claim_stale_outlasts_a_full_http_post
+    worst = RecordingStudioMcp::CallbackHttp::TIMEOUT * 3
+
+    assert_operator RecordingStudioMcp::EventDelivery::Claim::STALE, :>, worst.seconds
   end
 
   def test_enqueue_dispatches_schedule_with_the_coalesce_wait
