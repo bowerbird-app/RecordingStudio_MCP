@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_000024) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -342,6 +342,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000024) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["task", "subject", "finished_at"], name: "index_rs_logs_maintenance_runs_on_task_and_subject"
+  end
+
+  create_table "recording_studio_mcp_event_delivery_settings", id: :string, force: :cascade do |t|
+    t.boolean "deliveries_enabled", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "recording_studio_mcp_event_delivery_windows", primary_key: "subscription_id", id: :string, force: :cascade do |t|
+    t.integer "event_count", default: 0, null: false
+    t.jsonb "event_ids", default: [], null: false
+    t.string "latest_event_id"
+    t.string "recording_id"
+    t.string "actor_type"
+    t.string "actor_id"
+    t.boolean "job_scheduled", default: false, null: false
+    t.string "claim_token"
+    t.datetime "claimed_at"
+    t.integer "snapshot_count", default: 0, null: false
+    t.string "snapshot_latest_event_id"
+    t.jsonb "snapshot_event_ids", default: [], null: false
+    t.datetime "rate_period_started_at"
+    t.integer "rate_delivery_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["job_scheduled"], name: "index_rs_mcp_event_windows_on_pending", where: "((job_scheduled = false) AND (event_count > 0))"
   end
 
   create_table "recording_studio_mcp_event_subscriptions", id: :string, force: :cascade do |t|

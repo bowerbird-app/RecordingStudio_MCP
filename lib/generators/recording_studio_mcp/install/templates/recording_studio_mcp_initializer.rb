@@ -26,6 +26,9 @@ RecordingStudioMcp.configure do |config|
   # config.event_subscription_ttl = 24.hours
   # config.event_subscriptions_per_principal = 50
   # config.event_callback_host_allowed = ->(host) { host.end_with?(".example") }
+  # config.event_coalesce_window = 2.seconds
+  # config.event_deliveries_per_subscription = 12
+  # config.event_delivery_period = 1.minute
   # Live MCP docs. The gem adds no gate of its own. Set documentation_access to
   # :authenticated, :public, or a callable the host owns (featured_in uses Admin-root Accessible).
   # config.documentation_enabled = true

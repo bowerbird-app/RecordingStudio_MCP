@@ -68,10 +68,11 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
     assert_equal @user.id.to_s, args["actor_id"]
 
     stub_local_callback do
-      assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: 1.minute.from_now) do
         RecordingStudioMcp.notify_inbox_changed(actor: @user)
       end
     end
+    assert_equal 1, Dummy::McpEventInbox.deliveries.size
 
     delivery = Dummy::McpEventInbox.deliveries.last
     assert delivery.verified
@@ -106,7 +107,7 @@ class McpInboxWatchTest < ActionDispatch::IntegrationTest
           true
         }) do
           stub_local_callback do
-            assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+            perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: 1.minute.from_now) do
               RecordingStudioMcp.notify_inbox_changed(actor: @user)
             end
           end

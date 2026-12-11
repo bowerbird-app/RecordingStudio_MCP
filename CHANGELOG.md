@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-11
+
+### Added
+- MCP Events webhook delivery coalesces a burst of notices for the same subscription into one signed POST. `inbox.changed` payloads include `count` and the newest `event_ids`. The wait is `config.event_coalesce_window` (default 2 seconds).
+- A per-subscription delivery cap (`config.event_deliveries_per_subscription`, default 12 per `config.event_delivery_period`, default 1 minute). Excess jobs wait on `recording_studio_mcp_events` and are not dropped. `0` means no cap.
+- A runtime delivery switch on a database row (`RecordingStudioMcp::EventDeliverySwitch.disable!` / `enable!`). Enqueue and POST both check it. Boot-time `config.events_enabled` still gates the feature. MCP admin shows Sending, Paused, or Off at boot.
+
+### Fixed
+- `events/subscribe` with `delivery.mode` other than `webhook` (including `poll`) returns JSON-RPC `-32602` that names the unsupported mode and that webhook is supported. That check runs before the signing secret, so a poll subscribe is not reported as an invalid secret.
+
+### Upgrade notes
+- Bump to `0.57.0`. Previous version is `0.56.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.56.3] - 2026-12-10
 
 ### Fixed
@@ -1667,7 +1680,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...HEAD
+[0.57.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...v0.57.0
 [0.56.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...v0.56.3
 [0.56.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.1...v0.56.2
 [0.56.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.0...v0.56.1

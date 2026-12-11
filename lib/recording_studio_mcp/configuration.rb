@@ -25,7 +25,8 @@ module RecordingStudioMcp
     attr_accessor :oauth_protected_resource_path, :oauth_engine_mount_path, :mcp_mount_path, :protocol_version,
                   :allowed_origins, :instructions_suffix, :describe_payload, :skill_policy, :events_enabled,
                   :event_subscription_ttl, :event_subscriptions_per_principal, :event_callback_host_allowed,
-                  :usage_log_retention
+                  :usage_log_retention, :event_coalesce_window, :event_deliveries_per_subscription,
+                  :event_delivery_period
     attr_reader :catalog_metric_resources, :list_parent_id_types, :skill_catalog, :event_catalog,
                 :tools, :types, :mcp_skills, :servers
 
@@ -67,6 +68,7 @@ module RecordingStudioMcp
     def validate!
       documentation.validate!
       validate_usage_log_retention!
+      validate_event_delivery!
       catalogs.build!
       nil
     end
@@ -77,6 +79,26 @@ module RecordingStudioMcp
 
       raise ArgumentError, "usage_log_retention must be a positive duration, such as 30.days"
     end
+
+    def validate_event_delivery!
+      unless non_negative_duration?(event_coalesce_window)
+        raise ArgumentError, "event_coalesce_window must be a duration of 0 or more, such as 2.seconds"
+      end
+
+      unless event_delivery_period.is_a?(ActiveSupport::Duration) && event_delivery_period.positive?
+        raise ArgumentError, "event_delivery_period must be a positive duration, such as 1.minute"
+      end
+
+      limit = event_deliveries_per_subscription
+      return if limit.is_a?(Integer) && !limit.negative?
+
+      raise ArgumentError, "event_deliveries_per_subscription must be a non-negative integer"
+    end
+
+    def non_negative_duration?(value)
+      value.is_a?(ActiveSupport::Duration) && value.to_i >= 0
+    end
+    private :non_negative_duration?
 
     def self.legacy_protocol?(version)
       LEGACY_PROTOCOL_VERSIONS.include?(version.to_s)

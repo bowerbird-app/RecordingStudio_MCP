@@ -63,7 +63,7 @@ class WebhookDispatchTest < Minitest::Test
     )
 
     assert_equal "inbox.changed", payload["name"]
-    assert_equal({ "changed" => true }, payload["data"])
+    assert_equal({ "changed" => true, "count" => 1, "event_ids" => ["evt_inbox"] }, payload["data"])
     refute payload["data"].key?("recording_id")
     refute payload["data"].key?("uri")
     refute payload["data"].key?("title")

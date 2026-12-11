@@ -162,7 +162,9 @@ class InboxWatchTest < Minitest::Test
       assert_equal "inbox.changed", event[:name]
       assert_equal({}, event[:inputSchema]["properties"])
       refute_includes Array(event[:inputSchema]["required"]), "recording_id"
-      assert_equal ["changed"], event[:payloadSchema]["required"]
+      assert_equal %w[changed count event_ids], event[:payloadSchema]["required"]
+      assert event[:payloadSchema]["properties"].key?("count")
+      assert event[:payloadSchema]["properties"].key?("event_ids")
       assert_includes event[:description], "inbox tools"
       refute_includes event[:description].downcase, "access"
     end

@@ -31,6 +31,9 @@ module RecordingStudioMcp
         @event_subscription_ttl = 24.hours
         @event_subscriptions_per_principal = 50
         @event_callback_host_allowed = nil
+        @event_coalesce_window = 2.seconds
+        @event_deliveries_per_subscription = 12
+        @event_delivery_period = 1.minute
         @catalog_metric_resources = @list_parent_id_types = nil
         @usage_log_retention = 30.days
       end
@@ -55,6 +58,9 @@ module RecordingStudioMcp
           events_enabled: events_enabled, event_subscription_ttl: event_subscription_ttl,
           event_subscriptions_per_principal: event_subscriptions_per_principal,
           event_callback_host_allowed: event_callback_host_allowed,
+          event_coalesce_window: event_coalesce_window,
+          event_deliveries_per_subscription: event_deliveries_per_subscription,
+          event_delivery_period: event_delivery_period,
           catalog_metric_resources: catalog_metric_resources, list_parent_id_types: list_parent_id_types,
           resources_page_size: resources_page_size, usage_log_retention: usage_log_retention
         }

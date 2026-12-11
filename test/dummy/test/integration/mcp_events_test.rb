@@ -64,10 +64,11 @@ class McpEventsTest < ActionDispatch::IntegrationTest
 
     Current.actor = @user
     stub_local_callback do
-      assert_performed_jobs 1, only: RecordingStudioMcp::DeliverEventWebhookJob do
+      perform_enqueued_jobs(only: RecordingStudioMcp::DeliverEventWebhookJob, at: 1.minute.from_now) do
         @root_recording.revise(@page_recording) { |page| page.title = "Webhook fired" }
       end
     end
+    assert Dummy::McpEventInbox.deliveries.last
 
     delivery = Dummy::McpEventInbox.deliveries.last
     assert delivery.verified

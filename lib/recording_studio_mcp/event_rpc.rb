@@ -4,6 +4,7 @@ module RecordingStudioMcp
   module EventRpc
     CALLBACK_ENDPOINT_ERROR = -32_015
     MIN_TTL = 60
+    SUPPORTED_DELIVERY_MODES = %w[webhook].freeze
 
     Error = Data.define(:code, :message, :data)
     Answer = Data.define(:payload)
@@ -37,13 +38,17 @@ module RecordingStudioMcp
       return Error.new(Protocol::INVALID_PARAMS, "not authorized", nil) unless authorized?(access_grant, registration,
                                                                                            normalized)
 
+      mode = delivery["mode"].to_s
+      unless SUPPORTED_DELIVERY_MODES.include?(mode)
+        return Error.new(
+          Protocol::INVALID_PARAMS,
+          "unsupported delivery mode #{mode.inspect} (supported: #{SUPPORTED_DELIVERY_MODES.join(', ')})",
+          nil
+        )
+      end
+
       secret = delivery["secret"]
       return Error.new(Protocol::INVALID_PARAMS, "invalid signing secret", nil) if WebhookSecret.parse(secret).nil?
-
-      unless delivery["mode"].to_s == "webhook"
-        return Error.new(Protocol::INVALID_PARAMS, "delivery must be webhook",
-                         nil)
-      end
 
       url = delivery["url"].to_s
       CallbackUrl.parse!(url)

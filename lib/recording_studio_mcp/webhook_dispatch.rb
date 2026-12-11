@@ -70,18 +70,45 @@ module RecordingStudioMcp
     private_class_method :enqueue_inbox
 
     def queue_delivery(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
-      DeliverEventWebhookJob.perform_later(
-        **{
-          subscription_id: subscription_id,
-          recording_id: recording_id,
-          event_id: event_id,
-          actor_type: actor_type,
-          actor_id: actor_id
-        }.compact
-      )
+      args = {
+        subscription_id: subscription_id,
+        recording_id: recording_id,
+        event_id: event_id,
+        actor_type: actor_type,
+        actor_id: actor_id
+      }.compact
+      window = delivery_window_class
+      unless window
+        enqueue_job(args, wait: 0)
+        return
+      end
+
+      result = window.absorb(**args)
+      case result
+      when :immediate, :schedule
+        wait = result == :schedule ? window.coalesce_wait : 0
+        enqueue_job(args, wait: wait)
+      when :paused, :pending
+        nil
+      else
+        enqueue_job(args, wait: 0)
+      end
     end
 
-    def body_for(subscription:, event_id:, recording_id: nil)
+    def delivery_window_class
+      RecordingStudioMcp.const_get(:EventDeliveryWindow)
+    rescue NameError
+      nil
+    end
+    private_class_method :delivery_window_class
+
+    def enqueue_job(args, wait:)
+      job = DeliverEventWebhookJob
+      wait.to_i.positive? ? job.set(wait: wait).perform_later(**args) : job.perform_later(**args)
+    end
+    private_class_method :enqueue_job
+
+    def body_for(subscription:, event_id:, recording_id: nil, count: nil, event_ids: nil)
       return if subscription.nil?
 
       if event_id.blank?
@@ -90,7 +117,12 @@ module RecordingStudioMcp
       end
 
       body = if Inbox.webhook_event?(subscription.event_name)
-               serialized_inbox_body(name: subscription.event_name, event_id: event_id)
+               serialized_inbox_body(
+                 name: subscription.event_name,
+                 event_id: event_id,
+                 count: count,
+                 event_ids: event_ids
+               )
              elsif recording_id.blank?
                skip!(subscription, "recording missing")
                return
@@ -119,13 +151,21 @@ module RecordingStudioMcp
     end
     private_class_method :serialized_body
 
-    def serialized_inbox_body(name:, event_id:)
+    def serialized_inbox_body(name:, event_id:, count: nil, event_ids: nil)
+      ids = Array(event_ids).map(&:to_s)
+      ids = [event_id.to_s] if ids.empty?
+      covered = count.nil? ? ids.size : count.to_i
+      covered = 1 if covered < 1
       JSON.generate(
         {
           "eventId" => event_id,
           "name" => name,
           "timestamp" => Time.now.utc.iso8601,
-          "data" => { "changed" => true },
+          "data" => {
+            "changed" => true,
+            "count" => covered,
+            "event_ids" => ids
+          },
           "cursor" => nil
         }
       )

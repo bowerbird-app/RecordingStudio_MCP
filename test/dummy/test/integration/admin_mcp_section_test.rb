@@ -31,13 +31,17 @@ class AdminMcpSectionTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "ChatGPT"
     assert_includes response.body, "Grok Bot"
     assert_match(/api_key:\s*&quot;operations&quot;|api_key:\s*"operations"/, response.body)
+    assert_includes response.body, "Event callbacks"
+    assert_includes response.body, "Sending"
     assert_includes response.body, "Failing subscriptions"
     assert_includes response.body, "min-h-28"
     assert_equal 2, response.body.scan("lg:grid-cols-3").size
+    callbacks_at = response.body.index(">Event callbacks</h3>")
     failing_at = response.body.index(">Failing subscriptions</h3>")
     ops_at = response.body.index(">Ops MCP</h3>")
     failed_at = response.body.index(">Failed tools</h3>")
     usage_at = response.body.index(">Usage</h3>")
+    assert_operator callbacks_at, :<, failing_at
     assert_operator failing_at, :<, ops_at
     assert_operator ops_at, :<, failed_at
     assert_operator failed_at, :<, usage_at
