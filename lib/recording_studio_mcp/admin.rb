@@ -20,6 +20,13 @@ module RecordingStudioMcp
         RecordingStudioMetrics::Admin.scalar_value(FAILING, admin_context: admin_context, **SITE)
       end
 
+      def callback_status
+        return "Off at boot" unless RecordingStudioMcp.configuration.events_enabled
+        return "Paused" unless EventDeliverySwitch.enabled?
+
+        "Sending"
+      end
+
       def failed_tool_items(admin_context)
         return [] unless table_ready?("UsageDailyMetric")
 
@@ -62,6 +69,18 @@ module RecordingStudioMcp
       end
       link_to { |context| context.admin_section_path("oauth_apps") }
       link_label "Registered apps"
+    end
+
+    EventCallbacksWidget = RecordingStudioAdmin::Widget.new("mcp.event_callbacks") do
+      type :list
+      title "Event callbacks"
+      info "Signed inbox and item notices. Pause from the Rails console without a restart."
+      hide_change
+      hide_period
+      hide_metric
+      blast_radius :site
+      list_options divider: true
+      items { [{ text: SiteMetrics.callback_status }] }
     end
 
     FailingSubscriptionsWidget = RecordingStudioAdmin::Widget.new("mcp.failing_subscriptions") do
@@ -123,6 +142,7 @@ module RecordingStudioMcp
       title "MCP admin"
       subtitle "Ops MCP connection paths, usage, and failures."
       blast_radius :site
+      widget "mcp.event_callbacks", view_variant: :compact
       widget "mcp.failing_subscriptions", view_variant: :compact
       widget "mcp.ops_connection"
       widget "mcp.failed_by_tool"
@@ -137,6 +157,7 @@ module RecordingStudioMcp
 
     def register!
       RecordingStudioAdmin.register_widget(OpsConnectionWidget)
+      RecordingStudioAdmin.register_widget(EventCallbacksWidget)
       RecordingStudioAdmin.register_widget(FailingSubscriptionsWidget)
       RecordingStudioAdmin.register_widget(FailedByToolWidget)
       RecordingStudioAdmin.register_widget(UsageWidget)

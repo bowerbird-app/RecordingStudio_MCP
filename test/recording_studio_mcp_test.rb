@@ -4,8 +4,8 @@ require "json"
 require "test_helper"
 
 class RecordingStudioMcpTest < Minitest::Test
-  def test_version_is_0_56_3
-    assert_equal "0.56.3", ::RecordingStudioMcp::VERSION
+  def test_version_is_0_57_0
+    assert_equal "0.57.0", ::RecordingStudioMcp::VERSION
   end
 
   def test_engine_exists

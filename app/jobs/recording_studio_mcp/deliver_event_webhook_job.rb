@@ -6,29 +6,25 @@ module RecordingStudioMcp
 
     retry_on TransientWebhookFailure, wait: :polynomially_longer, attempts: 5
 
-    def perform(subscription_id:, event_id:, recording_id: nil, actor_type: nil, actor_id: nil)
-      subscription = EventSubscription.find_by(id: subscription_id)
-      actor = inbox_actor(actor_type, actor_id)
-      reason = WebhookDispatch.delivery_skip_reason(
-        subscription: subscription, recording_id: recording_id, actor: actor
-      )
-      if reason
-        WebhookDispatch.skip!(subscription, reason)
-        return
-      end
+    def perform(**args)
+      subscription = EventSubscription.find_by(id: args.fetch(:subscription_id))
+      return if skip_delivery?(subscription, args)
 
-      deliver(subscription, recording_id, event_id)
+      EventDelivery::JobRun.new(subscription, args.compact).run
     end
 
     private
 
-    def deliver(subscription, recording_id, event_id)
-      body = WebhookDispatch.body_for(
-        subscription: subscription, recording_id: recording_id, event_id: event_id
+    def skip_delivery?(subscription, args)
+      actor = inbox_actor(args[:actor_type], args[:actor_id])
+      reason = WebhookDispatch.delivery_skip_reason(
+        subscription: subscription, recording_id: args[:recording_id], actor: actor
       )
-      return if body.nil?
+      return false if reason.nil?
 
-      WebhookDelivery.call(subscription: subscription, body: body, event_id: event_id)
+      WebhookDispatch.skip!(subscription, reason)
+      EventDeliveryWindow.discard_pending(args.fetch(:subscription_id))
+      true
     end
 
     def inbox_actor(type_name, id)

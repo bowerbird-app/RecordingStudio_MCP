@@ -12,9 +12,10 @@ class AdminTest < Minitest::Test
     assert_equal "RecordingStudioMcp::Admin::McpSection", section.name
     assert_equal "MCP admin", section.title
     assert_equal "Ops MCP connection paths, usage, and failures.", section.subtitle
-    assert_equal %w[mcp.failing_subscriptions mcp.ops_connection mcp.failed_by_tool mcp.usage],
+    assert_equal %w[mcp.event_callbacks mcp.failing_subscriptions mcp.ops_connection mcp.failed_by_tool mcp.usage],
                  section.widget_keys
     usages = section.widget_usages.index_by(&:key)
+    assert_equal :compact, usages.fetch("mcp.event_callbacks").view_variant
     assert_equal :compact, usages.fetch("mcp.failing_subscriptions").view_variant
     assert_nil usages.fetch("mcp.ops_connection").view_variant
     assert_nil usages.fetch("mcp.failed_by_tool").view_variant
@@ -56,6 +57,13 @@ class AdminTest < Minitest::Test
       ],
       ops.items
     )
+    callbacks = RecordingStudioAdmin.widget_for("mcp.event_callbacks").resolve(context)
+    assert_equal :list, callbacks.type
+    assert_equal "Event callbacks", callbacks.title
+    assert_equal "Signed inbox and item notices. Pause from the Rails console without a restart.",
+                 callbacks.info
+    assert_equal [{ text: "Off at boot" }], callbacks.items
+
     failing = RecordingStudioAdmin.widget_for("mcp.failing_subscriptions").resolve(context)
     assert_equal :number, failing.type
     assert_equal "Failing subscriptions", failing.title
@@ -166,9 +174,10 @@ class AdminTest < Minitest::Test
 
     assert_equal "RecordingStudioMcp::Admin::McpSection", section.name
     assert_equal "MCP admin", section.title
-    assert_equal %w[mcp.failing_subscriptions mcp.ops_connection mcp.failed_by_tool mcp.usage],
+    assert_equal %w[mcp.event_callbacks mcp.failing_subscriptions mcp.ops_connection mcp.failed_by_tool mcp.usage],
                  section.widget_keys
     usages = section.widget_usages.index_by(&:key)
+    assert_equal :compact, usages.fetch("mcp.event_callbacks").view_variant
     assert_equal :compact, usages.fetch("mcp.failing_subscriptions").view_variant
     assert_nil usages.fetch("mcp.ops_connection").view_variant
     assert_nil usages.fetch("mcp.failed_by_tool").view_variant

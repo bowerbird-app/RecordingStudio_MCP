@@ -99,9 +99,18 @@ module RecordingStudioMcp
           "changed" => {
             "type" => "boolean",
             "description" => "True when this account's inbox has a new item."
+          },
+          "count" => {
+            "type" => "integer",
+            "description" => "How many inbox changes this notice covers."
+          },
+          "event_ids" => {
+            "type" => "array",
+            "items" => { "type" => "string" },
+            "description" => "Newest event ids in this burst, newest last."
           }
         },
-        "required" => ["changed"],
+        "required" => %w[changed count event_ids],
         "additionalProperties" => false
       }
     )

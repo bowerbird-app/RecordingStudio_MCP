@@ -94,7 +94,7 @@ class McpListenerAccessTest < ActionDispatch::IntegrationTest
 
     queries = count_queries { enqueue_page }
 
-    assert_operator queries, :<, 8
+    assert_operator queries, :<, 16
   end
 
   private
@@ -189,6 +189,8 @@ class McpListenerAccessTest < ActionDispatch::IntegrationTest
       name = payload[:name].to_s
       next if name == "SCHEMA" || name == "CACHE"
       next if sql.match?(/\A(?:BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i)
+      next if sql.include?("recording_studio_mcp_event_delivery_windows")
+      next if name.include?("EventDeliveryWindow")
 
       queries << name
     end

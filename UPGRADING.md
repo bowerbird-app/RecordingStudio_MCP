@@ -1,5 +1,15 @@
 # Upgrading Recording Studio MCP
 
+## 0.57.0
+
+Previous version is `0.56.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. That adds `recording_studio_mcp_event_delivery_settings` and `recording_studio_mcp_event_delivery_windows`. Until those tables exist, deliveries enqueue one job per event as in `0.56.3`.
+
+Webhook bursts for one subscription wait `config.event_coalesce_window` (default `2.seconds`) and POST once with the latest state. `inbox.changed` also sends `count` and the newest `event_ids`. Set the window to `0.seconds` to POST immediately.
+
+Each subscription may POST `config.event_deliveries_per_subscription` times per `config.event_delivery_period` (defaults `12` and `1.minute`). Further jobs wait on `recording_studio_mcp_events` until the period resets. They are not dropped. `0` disables the cap.
+
+`config.events_enabled` still turns the feature off at boot. To pause POSTs without a restart or deploy, `RecordingStudioMcp::EventDeliverySwitch.disable!`. `enable!` starts pending bursts again. A later event after the coalesce wait also re-queues a window whose job never ran. A failed enqueue leaves that window unscheduled. MCP admin shows Sending, Paused, or Off at boot. GET and `subscriptions/listen` still return `405`.
+
 ## 0.56.3
 
 Previous version is `0.56.2`. No MCP migration.

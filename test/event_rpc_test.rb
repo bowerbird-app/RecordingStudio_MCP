@@ -91,7 +91,10 @@ class EventRpcTest < Minitest::Test
       assert_invalid("invalid recording_id", subscribe_params.merge("arguments" => { "recording_id" => 12 }))
       assert_invalid("not authorized", subscribe_params.merge("arguments" => { "recording_id" => "hidden" }))
       assert_invalid("invalid signing secret", subscribe_params.merge("delivery" => delivery.merge("secret" => "nope")))
-      assert_invalid("delivery must be webhook", subscribe_params.merge("delivery" => delivery.merge("mode" => "sse")))
+      assert_invalid(
+        "unsupported delivery mode \"sse\" (supported: webhook)",
+        subscribe_params.merge("delivery" => delivery.merge("mode" => "sse"))
+      )
       http_url = subscribe_params.merge("delivery" => delivery.merge("url" => "http://receiver.example.test/hook"))
       error = call_subscribe(http_url)
       assert_equal(-32_015, error.body.dig(:error, :code))
@@ -103,6 +106,19 @@ class EventRpcTest < Minitest::Test
 
       RecordingStudioMcp.configuration.event_subscriptions_per_principal = 0
       assert_invalid("subscription limit reached", subscribe_params)
+    end
+  end
+
+  def test_poll_delivery_mode_is_unsupported_before_signing_secret
+    with_events do
+      result = call_subscribe(
+        subscribe_params.merge("delivery" => { "mode" => "poll", "url" => @url })
+      )
+
+      assert_equal(-32_602, result.body.dig(:error, :code), result.body.inspect)
+      message = result.body.dig(:error, :message)
+      assert_equal "unsupported delivery mode \"poll\" (supported: webhook)", message
+      refute_equal "invalid signing secret", message
     end
   end
 

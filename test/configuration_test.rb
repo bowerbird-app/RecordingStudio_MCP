@@ -32,6 +32,9 @@ class ConfigurationTest < Minitest::Test
     assert_equal 24.hours, @configuration.event_subscription_ttl
     assert_equal 50, @configuration.event_subscriptions_per_principal
     assert_nil @configuration.event_callback_host_allowed
+    assert_equal 2.seconds, @configuration.event_coalesce_window
+    assert_equal 12, @configuration.event_deliveries_per_subscription
+    assert_equal 1.minute, @configuration.event_delivery_period
     assert_nil @configuration.catalog_metric_resources
     assert_nil @configuration.to_h[:catalog_metric_resources]
     assert_nil @configuration.list_parent_id_types
@@ -42,6 +45,9 @@ class ConfigurationTest < Minitest::Test
     assert_equal 30.days, @configuration.usage_log_retention
     assert_equal 30.days, @configuration.to_h[:usage_log_retention]
     assert_includes @configuration.to_h.keys, :events_enabled
+    assert_includes @configuration.to_h.keys, :event_coalesce_window
+    assert_includes @configuration.to_h.keys, :event_deliveries_per_subscription
+    assert_includes @configuration.to_h.keys, :event_delivery_period
     refute_includes @configuration.to_h.keys, :skill_catalog
     refute_includes @configuration.to_h.keys, :event_catalog
     refute_respond_to @configuration, :skill_catalog=
@@ -110,6 +116,26 @@ class ConfigurationTest < Minitest::Test
     @configuration.usage_log_retention = 45.days
     assert_nil @configuration.validate!
     assert_equal 45.days, @configuration.usage_log_retention
+  end
+
+  def test_event_delivery_limits_must_be_durations_and_a_non_negative_integer
+    @configuration.event_coalesce_window = 5
+    error = assert_raises(ArgumentError) { @configuration.validate! }
+    assert_includes error.message, "event_coalesce_window"
+
+    @configuration.event_coalesce_window = 0.seconds
+    @configuration.event_delivery_period = 0.seconds
+    error = assert_raises(ArgumentError) { @configuration.validate! }
+    assert_includes error.message, "event_delivery_period"
+
+    @configuration.event_delivery_period = 1.minute
+    @configuration.event_deliveries_per_subscription = -1
+    error = assert_raises(ArgumentError) { @configuration.validate! }
+    assert_includes error.message, "event_deliveries_per_subscription"
+
+    @configuration.event_deliveries_per_subscription = 0
+    @configuration.event_coalesce_window = 2.seconds
+    assert_nil @configuration.validate!
   end
 
   def test_resources_page_size_must_be_a_positive_integer
