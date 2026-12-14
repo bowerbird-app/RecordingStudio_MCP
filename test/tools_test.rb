@@ -688,34 +688,34 @@ class ToolsTest < Minitest::Test
 
   def test_registered_get_endpoint_tools_are_read_only
     with_isolated_api_configuration do
-      register_endpoint_tool(:count_unread_support_tickets, :get, "support_ticket_unread_count")
-      register_endpoint_tool(:list_support_ticket_messages, :get, "support_ticket_messages/:id")
-      register_endpoint_tool(:reply_to_support_ticket, :post, "support_ticket_reply/:id")
+      register_endpoint_tool(:count_unread_items, :get, "item_unread_count")
+      register_endpoint_tool(:list_item_messages, :get, "item_messages/:id")
+      register_endpoint_tool(:reply_to_item, :post, "item_reply/:id")
       register_endpoint_tool(:replace_note, :put, "notes")
       register_endpoint_tool(:edit_note, :patch, "notes")
       register_endpoint_tool(:remove_widget, :delete, "widgets/:id")
       RecordingStudioMcp.register_server(:public, api: :public) do
-        include_tools :count_unread_support_tickets, :list_support_ticket_messages,
-                      :reply_to_support_ticket, :replace_note, :edit_note, :remove_widget
+        include_tools :count_unread_items, :list_item_messages,
+                      :reply_to_item, :replace_note, :edit_note, :remove_widget
       end
 
       tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
       surface = RecordingStudioMcp::ToolSurface.for(api: "public")
 
-      %w[count_unread_support_tickets list_support_ticket_messages].each do |name|
+      %w[count_unread_items list_item_messages].each do |name|
         assert_equal true, tools.fetch(name).dig(:annotations, :readOnlyHint), name
         assert_equal true, tools.fetch(name).dig(:annotations, :idempotentHint), name
         assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
         assert_equal true, surface.read_only_tool?(name), name
       end
 
-      %w[reply_to_support_ticket replace_note edit_note remove_widget].each do |name|
+      %w[reply_to_item replace_note edit_note remove_widget].each do |name|
         assert_equal false, tools.fetch(name).dig(:annotations, :readOnlyHint), name
         assert_equal false, tools.fetch(name).dig(:annotations, :idempotentHint), name
         assert_equal false, surface.read_only_tool?(name), name
       end
 
-      assert_equal false, tools.fetch("reply_to_support_ticket").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("reply_to_item").dig(:annotations, :destructiveHint)
       assert_equal false, tools.fetch("replace_note").dig(:annotations, :destructiveHint)
       assert_equal false, tools.fetch("edit_note").dig(:annotations, :destructiveHint)
       assert_equal true, tools.fetch("remove_widget").dig(:annotations, :destructiveHint)
