@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.57.2
+
+Previous version is `0.57.1`. No MCP migration.
+
+GET and HEAD endpoint tools now advertise `readOnlyHint: true` and `idempotentHint: true`. POST, PUT, PATCH, and DELETE stay writes. DELETE still advertises `destructiveHint: true`. Index and show are unchanged. Clients that skip approval for read-only tools can call those GET and HEAD tools without a review prompt. The server still authorizes every call the same way.
+
 ## 0.57.1
 
 Previous version is `0.57.0`. No MCP migration.

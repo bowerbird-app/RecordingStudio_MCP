@@ -662,6 +662,90 @@ class ToolsTest < Minitest::Test
     assert_equal false, tool.dig(:annotations, :idempotentHint)
   end
 
+  def test_get_and_head_endpoint_tools_are_read_only
+    %i[get head].each do |verb|
+      tool = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:count_unread, verb))
+
+      assert_equal true, tool.dig(:annotations, :readOnlyHint), verb
+      assert_equal true, tool.dig(:annotations, :idempotentHint), verb
+      assert_equal false, tool.dig(:annotations, :destructiveHint), verb
+    end
+
+    string_verb = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:count_unread, "GET"))
+
+    assert_equal true, string_verb.dig(:annotations, :readOnlyHint)
+  end
+
+  def test_non_get_endpoint_tools_stay_writes
+    { post: false, put: false, patch: false, delete: true }.each do |verb, destructive|
+      tool = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:shout, verb))
+
+      assert_equal false, tool.dig(:annotations, :readOnlyHint), verb
+      assert_equal false, tool.dig(:annotations, :idempotentHint), verb
+      assert_equal destructive, tool.dig(:annotations, :destructiveHint), verb
+    end
+  end
+
+  def test_registered_get_endpoint_tools_are_read_only
+    with_isolated_api_configuration do
+      register_endpoint_tool(:count_unread_support_tickets, :get, "support_ticket_unread_count")
+      register_endpoint_tool(:list_support_ticket_messages, :get, "support_ticket_messages/:id")
+      register_endpoint_tool(:reply_to_support_ticket, :post, "support_ticket_reply/:id")
+      register_endpoint_tool(:replace_note, :put, "notes")
+      register_endpoint_tool(:edit_note, :patch, "notes")
+      register_endpoint_tool(:remove_widget, :delete, "widgets/:id")
+      RecordingStudioMcp.register_server(:public, api: :public) do
+        include_tools :count_unread_support_tickets, :list_support_ticket_messages,
+                      :reply_to_support_ticket, :replace_note, :edit_note, :remove_widget
+      end
+
+      tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
+      surface = RecordingStudioMcp::ToolSurface.for(api: "public")
+
+      %w[count_unread_support_tickets list_support_ticket_messages].each do |name|
+        assert_equal true, tools.fetch(name).dig(:annotations, :readOnlyHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :idempotentHint), name
+        assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal true, surface.read_only_tool?(name), name
+      end
+
+      %w[reply_to_support_ticket replace_note edit_note remove_widget].each do |name|
+        assert_equal false, tools.fetch(name).dig(:annotations, :readOnlyHint), name
+        assert_equal false, tools.fetch(name).dig(:annotations, :idempotentHint), name
+        assert_equal false, surface.read_only_tool?(name), name
+      end
+
+      assert_equal false, tools.fetch("reply_to_support_ticket").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("replace_note").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("edit_note").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("remove_widget").dig(:annotations, :destructiveHint)
+    end
+  end
+
+  def test_named_index_and_show_stay_read_only
+    with_isolated_api_configuration do
+      register_ping_capability
+      register_tree_type("Page", operations: %i[index show create update destroy], capability_actions: %i[ping])
+      RecordingStudioApi.register_default_resource_actions!(api: :public)
+      names = register_named_page_tools
+      tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
+
+      [names.fetch(:index), names.fetch(:show), "list", "show", "describe", "read_skill"].each do |name|
+        assert_equal true, tools.fetch(name).dig(:annotations, :readOnlyHint), name
+        assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :idempotentHint), name
+      end
+
+      assert_equal false, tools.fetch(names.fetch(:update)).dig(:annotations, :readOnlyHint)
+      assert_equal false, tools.fetch(names.fetch(:destroy)).dig(:annotations, :readOnlyHint)
+      assert_equal true, tools.fetch(names.fetch(:destroy)).dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("delete").dig(:annotations, :readOnlyHint)
+      assert_equal true, tools.fetch("delete").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch(names.fetch(:action)).dig(:annotations, :readOnlyHint)
+      assert_equal false, tools.fetch(names.fetch(:action)).dig(:annotations, :destructiveHint)
+    end
+  end
+
   def test_endpoint_without_openapi_uses_a_human_description
     endpoint = RecordingStudioApi::RegisteredEndpoint.new(
       name: :users,
@@ -908,6 +992,36 @@ class ToolsTest < Minitest::Test
       assert_equal "Host file name.", properties.dig(:filename, :description)
       assert_equal ["host.png"], properties.dig(:filename, :examples)
     end
+  end
+
+  def verb_endpoint(name, verb)
+    RecordingStudioApi::RegisteredEndpoint.new(
+      name: name,
+      http_verb: verb,
+      path: "unread",
+      handler: ->(_context) { {} }
+    )
+  end
+
+  def register_endpoint_tool(name, verb, path)
+    options = {
+      http_verb: verb,
+      path: path,
+      handler: ->(_context) { { ok: true } }
+    }
+    if path.include?(":")
+      options[:scope_id] = false
+      options[:required_role] = :edit unless verb == :get
+    end
+    RecordingStudioApi.register_endpoint(name, **options)
+    RecordingStudioMcp.register_tool(
+      name: name.to_s,
+      endpoint: name,
+      title: name.to_s.tr("_", " ").capitalize,
+      description: "#{verb} #{path}.",
+      input: {},
+      output: "ok"
+    )
   end
 
   def register_named_page_tools

@@ -13,6 +13,7 @@ module RecordingStudioMcp
     FIELD_META_KEYS = %w[name required type allowed_values description immutable_on_update].freeze
     PARENT_ID_DESCRIPTION = "Parent recording id. The type says which record this one goes in."
     CREATE_IDEMPOTENCY_KEY = "Create idempotency key. Same as the API Idempotency-Key header."
+    READ_HTTP_VERBS = %i[get head].freeze
 
     module_function
 
@@ -54,13 +55,14 @@ module RecordingStudioMcp
 
     def endpoint_tool_options(endpoint, api, copy: {})
       schema = FileParams.apply(EndpointSchema.build(endpoint, copy: copy), endpoint)
+      read_only = read_http_verb?(endpoint.http_verb)
       options = {
         name: endpoint.name,
         title: endpoint_title(endpoint),
         description: endpoint_description(endpoint),
-        read_only: endpoint.http_verb == :get,
+        read_only: read_only,
         destructive: endpoint.http_verb == :delete,
-        idempotent: endpoint.http_verb == :get,
+        idempotent: read_only,
         required: schema.fetch(:required),
         properties: schema.fetch(:properties)
       }
@@ -343,13 +345,14 @@ module RecordingStudioMcp
     def registered_tool_options(built, catalog)
       registration = built.registration
       properties, required = named_schema_fields(built, catalog, registration)
+      read_only = read_only_target?(registration, api: catalog.api)
       options = {
         name: registration.name,
         title: built.title,
         description: advertised_description(built, catalog, registration),
-        read_only: read_only_target?(registration),
+        read_only: read_only,
         destructive: destructive_target?(registration),
-        idempotent: read_only_target?(registration) || idempotency_advertised?(catalog, registration),
+        idempotent: read_only || idempotency_advertised?(catalog, registration),
         required: required,
         properties: properties,
         api: catalog.api,
@@ -561,8 +564,22 @@ module RecordingStudioMcp
       )
     end
 
-    def read_only_target?(registration)
-      registration.target.operation? && %i[index show].include?(registration.target.value)
+    def read_only_target?(registration, api: nil)
+      target = registration.target
+      return %i[index show].include?(target.value) if target.operation?
+      return false unless target.endpoint?
+
+      read_http_verb?(endpoint_http_verb(target.value, api))
+    end
+
+    def endpoint_http_verb(name, api)
+      return if api.blank?
+
+      RecordingStudioApi.registered_endpoint(name, api: api)&.http_verb
+    end
+
+    def read_http_verb?(verb)
+      READ_HTTP_VERBS.include?(verb.to_s.downcase.to_sym)
     end
 
     def destructive_target?(registration)
@@ -702,7 +719,8 @@ module RecordingStudioMcp
                          :server_parent_type?, :without_parent_id,
                          :apply_named_idempotency_key, :idempotency_advertised?, :idempotency_description,
                          :parent_id_schema, :parent_id_description, :parent_type_names,
-                         :workspace_parent_for?, :protocol_field, :read_only_target?, :destructive_target?,
+                         :workspace_parent_for?, :protocol_field, :read_only_target?, :endpoint_http_verb,
+                         :read_http_verb?, :destructive_target?,
                          :registered_tool_options, :lookup_properties, :metric_tool_options,
                          :describe_description, :show_description, :show_id_sources
   end
