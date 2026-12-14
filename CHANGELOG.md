@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.2] - 2026-12-14
+
+### Fixed
+- Endpoint tools whose HTTP method is GET or HEAD advertise `readOnlyHint: true` and `idempotentHint: true`. POST, PUT, PATCH, and DELETE stay writes. DELETE keeps `destructiveHint`. Index and show stay reads. The hint does not authorize the call. Every tool call still runs the same Accessible checks.
+
+### Upgrade notes
+- Bump to `0.57.2`. Previous version is `0.57.1`. No MCP migration. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.57.1] - 2026-12-11
 
 ### Fixed
@@ -1691,7 +1699,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.1...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.2...HEAD
+[0.57.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.1...v0.57.2
 [0.57.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...v0.57.1
 [0.57.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...v0.57.0
 [0.56.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.2...v0.56.3

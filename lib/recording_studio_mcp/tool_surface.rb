@@ -127,7 +127,7 @@ module RecordingStudioMcp
       return true if tree_tool?(key) && %w[list show describe read_skill].include?(key)
       return true if metric_tool(key)
 
-      @by_name[key]&.endpoint&.http_verb == :get
+      Tools::READ_HTTP_VERBS.include?(@by_name[key]&.endpoint&.http_verb.to_s.downcase.to_sym)
     end
   end
 end
