@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module RecordingStudioMcp
-  VERSION = "0.57.2"
+  VERSION = "0.57.3"
 end

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.3] - 2026-12-18
+
+### Fixed
+- Write tools advertise `openWorldHint: true`. Read-only tools stay `openWorldHint: false`. Non-create writes (`update`, `delete`, DELETE, and mutating actions such as edit, reorder, remove, or trash) advertise `destructiveHint: true`. Create and add stay `destructiveHint: false`. `register_tool` accepts `destructive:` and `open_world:` to override either hint, including on endpoint tools and read-only tools.
+
+### Upgrade notes
+- Bump to `0.57.3`. Previous version is `0.57.2`. No MCP migration. Clients that treated every tool as closed-world, or every non-delete write as non-destructive, will see the new hints. Pass `destructive:` or `open_world:` on `register_tool` when a tool should differ. The hints do not authorize the call. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.57.2] - 2026-12-14
 
 ### Fixed
@@ -1699,7 +1707,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.2...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.3...HEAD
+[0.57.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.2...v0.57.3
 [0.57.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.1...v0.57.2
 [0.57.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...v0.57.1
 [0.57.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.56.3...v0.57.0

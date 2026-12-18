@@ -34,7 +34,9 @@ module RecordingStudioMcp
           api: catalog.api,
           copy: tool.registration.input,
           lookup: tool.lookup,
-          output: tool.registration.output
+          output: tool.registration.output,
+          destructive: tool.registration.destructive,
+          open_world: tool.registration.open_world
         )
         Entry.new(family: :endpoint, definition: overlay_text(definition, tool), endpoint: endpoint)
       end

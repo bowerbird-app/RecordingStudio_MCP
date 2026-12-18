@@ -33,15 +33,25 @@ module RecordingStudioMcp
     end
 
     def tool_registration(name:, title:, description:, **options)
-      Registrations::Tool.new(
-        name: name.to_s,
-        type: options[:type]&.to_s,
+      Registrations::Tool.new(**tool_attributes(name, title, description, options))
+    end
+
+    def tool_attributes(name, title, description, options)
+      {
+        name: name.to_s, type: options[:type]&.to_s,
         target: tool_target(**options.slice(:operation, :action, :endpoint)),
-        title: title.to_s,
-        description: description.to_s,
-        input: stringify_tool_input(options[:input]),
-        output: options[:output]
-      )
+        title: title.to_s, description: description.to_s,
+        input: stringify_tool_input(options[:input]), output: options[:output],
+        destructive: hint_flag(:destructive, options[:destructive]),
+        open_world: hint_flag(:open_world, options[:open_world])
+      }
+    end
+
+    def hint_flag(name, value)
+      return if value.nil?
+      return value if [true, false].include?(value)
+
+      raise ArgumentError, "#{name} must be true or false"
     end
 
     def tool_target(operation: nil, action: nil, endpoint: nil)

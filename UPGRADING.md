@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.57.3
+
+Previous version is `0.57.2`. No MCP migration.
+
+Write tools now advertise `openWorldHint: true`. Read-only tools stay `destructiveHint: false` and `openWorldHint: false`. Update, delete, DELETE, and other non-create writes advertise `destructiveHint: true`. Create and add stay `destructiveHint: false`. Pass `destructive:` or `open_world:` to `register_tool` to override either hint on that tool, including an endpoint tool. The hints still do not authorize the call.
+
 ## 0.57.2
 
 Previous version is `0.57.1`. No MCP migration.

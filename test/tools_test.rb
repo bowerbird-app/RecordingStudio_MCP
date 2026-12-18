@@ -175,19 +175,20 @@ class ToolsTest < Minitest::Test
 
       [create, update].each do |tool|
         assert_equal false, tool.dig(:annotations, :readOnlyHint), tool[:name]
-        assert_equal false, tool.dig(:annotations, :destructiveHint), tool[:name]
-        assert_equal false, tool.dig(:annotations, :openWorldHint), tool[:name]
+        assert_equal true, tool.dig(:annotations, :openWorldHint), tool[:name]
         assert_includes tool[:description], "Changes data"
         assert_includes tool[:description], "Send writable fields at the root"
       end
 
+      assert_equal false, create.dig(:annotations, :destructiveHint)
+      assert_equal true, update.dig(:annotations, :destructiveHint)
       assert_equal true, create.dig(:annotations, :idempotentHint)
       assert_equal false, update.dig(:annotations, :idempotentHint)
 
       assert_equal false, action.dig(:annotations, :readOnlyHint)
       assert_equal true, action.dig(:annotations, :destructiveHint)
       assert_equal false, action.dig(:annotations, :idempotentHint)
-      assert_equal false, action.dig(:annotations, :openWorldHint)
+      assert_equal true, action.dig(:annotations, :openWorldHint)
       assert_includes action[:description], "destructively change data"
       assert_includes action[:description], "Call describe for the type"
       assert_equal(
@@ -230,6 +231,7 @@ class ToolsTest < Minitest::Test
       assert_equal false, delete.dig(:annotations, :readOnlyHint)
       assert_equal true, delete.dig(:annotations, :destructiveHint)
       assert_equal false, delete.dig(:annotations, :idempotentHint)
+      assert_equal true, delete.dig(:annotations, :openWorldHint)
       assert_includes delete[:description], "destructively change data"
       assert_equal ["SupportPage"], delete.dig(:inputSchema, :properties, :type, :enum)
     end
@@ -554,6 +556,7 @@ class ToolsTest < Minitest::Test
     assert_equal true, tool.dig(:annotations, :readOnlyHint)
     assert_equal true, tool.dig(:annotations, :idempotentHint)
     assert_equal false, tool.dig(:annotations, :destructiveHint)
+    assert_equal false, tool.dig(:annotations, :openWorldHint)
     assert_equal ["name"], tool.dig(:inputSchema, :required)
     refute tool.key?(:tags)
     refute tool.key?(:outputSchema)
@@ -659,6 +662,7 @@ class ToolsTest < Minitest::Test
 
     assert_equal false, tool.dig(:annotations, :readOnlyHint)
     assert_equal true, tool.dig(:annotations, :destructiveHint)
+    assert_equal true, tool.dig(:annotations, :openWorldHint)
     assert_equal false, tool.dig(:annotations, :idempotentHint)
   end
 
@@ -669,6 +673,7 @@ class ToolsTest < Minitest::Test
       assert_equal true, tool.dig(:annotations, :readOnlyHint), verb
       assert_equal true, tool.dig(:annotations, :idempotentHint), verb
       assert_equal false, tool.dig(:annotations, :destructiveHint), verb
+      assert_equal false, tool.dig(:annotations, :openWorldHint), verb
     end
 
     string_verb = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:count_unread, "GET"))
@@ -677,12 +682,113 @@ class ToolsTest < Minitest::Test
   end
 
   def test_non_get_endpoint_tools_stay_writes
-    { post: false, put: false, patch: false, delete: true }.each do |verb, destructive|
+    %i[post put patch delete].each do |verb|
       tool = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:shout, verb))
 
       assert_equal false, tool.dig(:annotations, :readOnlyHint), verb
       assert_equal false, tool.dig(:annotations, :idempotentHint), verb
-      assert_equal destructive, tool.dig(:annotations, :destructiveHint), verb
+      assert_equal true, tool.dig(:annotations, :destructiveHint), verb
+      assert_equal true, tool.dig(:annotations, :openWorldHint), verb
+    end
+  end
+
+  def test_create_and_mutating_annotation_defaults
+    {
+      create_note: false,
+      add_label: false,
+      edit_section: true,
+      reorder_items: true,
+      set_theme: true,
+      remove_label: true,
+      trash_page: true,
+      unpublish_page: true,
+      revoke_token: true,
+      rename_page: true,
+      unfollow_page: true,
+      clear_cache: true
+    }.each do |name, destructive|
+      tool = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(name, :post))
+
+      assert_equal false, tool.dig(:annotations, :readOnlyHint), name
+      assert_equal destructive, tool.dig(:annotations, :destructiveHint), name
+      assert_equal true, tool.dig(:annotations, :openWorldHint), name
+    end
+
+    patch = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:edit_note, :patch))
+    assert_equal true, patch.dig(:annotations, :destructiveHint)
+    assert_equal true, patch.dig(:annotations, :openWorldHint)
+
+    deleted_create = RecordingStudioMcp::Tools.endpoint_tool(verb_endpoint(:create_note, :delete))
+    assert_equal true, deleted_create.dig(:annotations, :destructiveHint)
+    assert_equal true, deleted_create.dig(:annotations, :openWorldHint)
+
+    with_isolated_api_configuration do
+      register_annotation_actions
+      register_tree_type(
+        "Page",
+        operations: %i[index show create update destroy],
+        capability_actions: %i[edit reorder remove create_upload add_comment]
+      )
+      ensure_tree_server(:public, extra_tools: register_annotation_action_tools)
+      tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
+
+      assert_equal false, tools.fetch("create").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("create").dig(:annotations, :openWorldHint)
+      assert_equal false, tools.fetch("list").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("list").dig(:annotations, :openWorldHint)
+      assert_equal true, tools.fetch("update").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("update").dig(:annotations, :openWorldHint)
+      assert_equal true, tools.fetch("capability_action").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("capability_action").dig(:annotations, :openWorldHint)
+
+      %w[edit reorder remove].each do |name|
+        assert_equal true, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :openWorldHint), name
+      end
+      %w[create_upload add_comment].each do |name|
+        assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :openWorldHint), name
+      end
+    end
+  end
+
+  def test_register_tool_overrides_destructive_and_open_world_hints
+    with_isolated_api_configuration do
+      register_tree_type("Page")
+      register_hinted_generic("create", :create, "the created record", destructive: true, open_world: false)
+      register_hinted_generic("update", :update, "the updated record", destructive: false, open_world: false)
+      register_hinted_generic("list", :index, "records", destructive: true, open_world: true)
+      register_hinted_endpoint(:shout, :post, "shout", destructive: false, open_world: false)
+      register_hinted_endpoint(:count_unread, :get, "unread", destructive: true, open_world: true)
+      ensure_tree_server(:public, extra_tools: %w[shout count_unread])
+      tools = RecordingStudioMcp::Tools.definitions.index_by { |tool| tool[:name] }
+
+      assert_equal true, tools.fetch("create").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("create").dig(:annotations, :openWorldHint)
+      assert_equal false, tools.fetch("update").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("update").dig(:annotations, :openWorldHint)
+      assert_equal true, tools.fetch("list").dig(:annotations, :readOnlyHint)
+      assert_equal true, tools.fetch("list").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("list").dig(:annotations, :openWorldHint)
+      assert_equal false, tools.fetch("shout").dig(:annotations, :readOnlyHint)
+      assert_equal false, tools.fetch("shout").dig(:annotations, :destructiveHint)
+      assert_equal false, tools.fetch("shout").dig(:annotations, :openWorldHint)
+      assert_equal true, tools.fetch("count_unread").dig(:annotations, :readOnlyHint)
+      assert_equal true, tools.fetch("count_unread").dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch("count_unread").dig(:annotations, :openWorldHint)
+
+      error = assert_raises(ArgumentError) do
+        RecordingStudioMcp.register_tool(
+          name: "show",
+          operation: :show,
+          title: "Show a record",
+          description: "Show a record.",
+          input: {},
+          output: "the record",
+          open_world: "yes"
+        )
+      end
+      assert_includes error.message, "open_world"
     end
   end
 
@@ -706,19 +812,17 @@ class ToolsTest < Minitest::Test
         assert_equal true, tools.fetch(name).dig(:annotations, :readOnlyHint), name
         assert_equal true, tools.fetch(name).dig(:annotations, :idempotentHint), name
         assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal false, tools.fetch(name).dig(:annotations, :openWorldHint), name
         assert_equal true, surface.read_only_tool?(name), name
       end
 
       %w[reply_to_item replace_note edit_note remove_widget].each do |name|
         assert_equal false, tools.fetch(name).dig(:annotations, :readOnlyHint), name
         assert_equal false, tools.fetch(name).dig(:annotations, :idempotentHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal true, tools.fetch(name).dig(:annotations, :openWorldHint), name
         assert_equal false, surface.read_only_tool?(name), name
       end
-
-      assert_equal false, tools.fetch("reply_to_item").dig(:annotations, :destructiveHint)
-      assert_equal false, tools.fetch("replace_note").dig(:annotations, :destructiveHint)
-      assert_equal false, tools.fetch("edit_note").dig(:annotations, :destructiveHint)
-      assert_equal true, tools.fetch("remove_widget").dig(:annotations, :destructiveHint)
     end
   end
 
@@ -733,16 +837,21 @@ class ToolsTest < Minitest::Test
       [names.fetch(:index), names.fetch(:show), "list", "show", "describe", "read_skill"].each do |name|
         assert_equal true, tools.fetch(name).dig(:annotations, :readOnlyHint), name
         assert_equal false, tools.fetch(name).dig(:annotations, :destructiveHint), name
+        assert_equal false, tools.fetch(name).dig(:annotations, :openWorldHint), name
         assert_equal true, tools.fetch(name).dig(:annotations, :idempotentHint), name
       end
 
       assert_equal false, tools.fetch(names.fetch(:update)).dig(:annotations, :readOnlyHint)
+      assert_equal true, tools.fetch(names.fetch(:update)).dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch(names.fetch(:update)).dig(:annotations, :openWorldHint)
       assert_equal false, tools.fetch(names.fetch(:destroy)).dig(:annotations, :readOnlyHint)
       assert_equal true, tools.fetch(names.fetch(:destroy)).dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch(names.fetch(:destroy)).dig(:annotations, :openWorldHint)
       assert_equal false, tools.fetch("delete").dig(:annotations, :readOnlyHint)
       assert_equal true, tools.fetch("delete").dig(:annotations, :destructiveHint)
       assert_equal false, tools.fetch(names.fetch(:action)).dig(:annotations, :readOnlyHint)
-      assert_equal false, tools.fetch(names.fetch(:action)).dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch(names.fetch(:action)).dig(:annotations, :destructiveHint)
+      assert_equal true, tools.fetch(names.fetch(:action)).dig(:annotations, :openWorldHint)
     end
   end
 
@@ -992,6 +1101,63 @@ class ToolsTest < Minitest::Test
       assert_equal "Host file name.", properties.dig(:filename, :description)
       assert_equal ["host.png"], properties.dig(:filename, :examples)
     end
+  end
+
+  def register_annotation_actions
+    %i[edit reorder remove add_comment].each do |action|
+      RecordingStudioApi.register_capability_action(
+        action,
+        capability: :accessible,
+        handler: ->(_context) { { json: { ok: true } } }
+      )
+    end
+    register_upload_action
+  end
+
+  def register_annotation_action_tools
+    %i[edit reorder remove create_upload add_comment].map do |action|
+      RecordingStudioMcp.register_tool(
+        name: action.to_s,
+        action: action,
+        title: action.to_s.tr("_", " ").capitalize,
+        description: "#{action} a page.",
+        input: {},
+        output: "ok"
+      )
+      action.to_s
+    end
+  end
+
+  def register_hinted_generic(name, operation, output, destructive:, open_world:)
+    RecordingStudioMcp.register_tool(
+      name: name,
+      operation: operation,
+      title: name.capitalize,
+      description: "#{name} records.",
+      input: {},
+      output: output,
+      destructive: destructive,
+      open_world: open_world
+    )
+  end
+
+  def register_hinted_endpoint(name, verb, path, destructive:, open_world:)
+    RecordingStudioApi.register_endpoint(
+      name,
+      http_verb: verb,
+      path: path,
+      handler: ->(_context) { { ok: true } }
+    )
+    RecordingStudioMcp.register_tool(
+      name: name.to_s,
+      endpoint: name,
+      title: name.to_s,
+      description: "#{verb} #{path}.",
+      input: {},
+      output: "ok",
+      destructive: destructive,
+      open_world: open_world
+    )
   end
 
   def verb_endpoint(name, verb)

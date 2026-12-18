@@ -19,7 +19,9 @@ module RecordingStudioMcp
       end
     end
 
-    Tool = Data.define(:name, :type, :target, :title, :description, :input, :output) do
+    Tool = Data.define(
+      :name, :type, :target, :title, :description, :input, :output, :destructive, :open_world
+    ) do
       def generic?
         type.nil? && !target.endpoint?
       end
