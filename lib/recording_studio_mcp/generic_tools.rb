@@ -20,7 +20,8 @@ module RecordingStudioMcp
       target = Registrations::ToolTarget.new(kind: kind, value: value)
       Registrations::Tool.new(name: definition.fetch(:name).to_s, type: nil, target: target,
                               title: definition.fetch(:title), description: definition.fetch(:description),
-                              input: definition.fetch(:input), output: definition.fetch(:output))
+                              input: definition.fetch(:input), output: definition.fetch(:output),
+                              destructive: nil, open_world: nil)
     end
     private_class_method :tool_from
   end

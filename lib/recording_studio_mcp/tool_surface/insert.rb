@@ -59,6 +59,10 @@ module RecordingStudioMcp
     def insert_generic_tool(tool)
       return unless advertise_generic?(tool.name)
 
+      insert(tool.name, Entry.new(family: :tree, definition: generic_definition(tool)))
+    end
+
+    def generic_definition(tool)
       definition = Tools.public_send("#{tool.name}_tool", catalog)
       definition = SchemaFromContract.overlay_tool(
         definition,
@@ -67,7 +71,7 @@ module RecordingStudioMcp
       )
       copy = tool.registration&.input || {}
       SchemaFromContract.overlay_copy(definition[:inputSchema][:properties], copy)
-      insert(tool.name, Entry.new(family: :tree, definition: definition))
+      Tools.hint_overrides(definition, tool.registration)
     end
 
     def overlay_description(tool)

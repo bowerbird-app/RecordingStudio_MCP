@@ -14,6 +14,7 @@ module RecordingStudioMcp
     PARENT_ID_DESCRIPTION = "Parent recording id. The type says which record this one goes in."
     CREATE_IDEMPOTENCY_KEY = "Create idempotency key. Same as the API Idempotency-Key header."
     READ_HTTP_VERBS = %i[get head].freeze
+    PURE_CREATE_NAME = /(?:\A|_)(?:create|add)(?:\z|_)/
 
     module_function
 
@@ -35,10 +36,12 @@ module RecordingStudioMcp
       advertised_tree_names(catalog).map { |name| public_send("#{name}_tool", catalog) }
     end
 
-    def endpoint_tool(endpoint, api: nil, copy: {}, lookup: nil, output: nil)
+    def endpoint_tool(endpoint, api: nil, copy: {}, **options)
       ToolDocs.decorate(
-        tool(endpoint_tool_options(endpoint, api, copy: copy)),
-        output_schema: advertised_output_schema(lookup: lookup, endpoint: endpoint, output: output)
+        tool(endpoint_tool_options(endpoint, api, copy: copy, **options.slice(:destructive, :open_world))),
+        output_schema: advertised_output_schema(
+          lookup: options[:lookup], endpoint: endpoint, output: options[:output]
+        )
       )
     end
 
@@ -53,7 +56,7 @@ module RecordingStudioMcp
       metric.definition_options.merge(title: built.title, description: built.description)
     end
 
-    def endpoint_tool_options(endpoint, api, copy: {})
+    def endpoint_tool_options(endpoint, api, copy: {}, destructive: nil, open_world: nil)
       schema = FileParams.apply(EndpointSchema.build(endpoint, copy: copy), endpoint)
       read_only = read_http_verb?(endpoint.http_verb)
       options = {
@@ -61,7 +64,8 @@ module RecordingStudioMcp
         title: endpoint_title(endpoint),
         description: endpoint_description(endpoint),
         read_only: read_only,
-        destructive: endpoint.http_verb == :delete,
+        destructive: endpoint_destructive?(endpoint, destructive),
+        open_world: open_world_hint(read_only, open_world),
         idempotent: read_only,
         required: schema.fetch(:required),
         properties: schema.fetch(:properties)
@@ -255,7 +259,7 @@ module RecordingStudioMcp
                        "for example title, not nested under attributes. " \
                        "Call describe for the type. Returns the updated record.",
           read_only: false,
-          destructive: false,
+          destructive: true,
           idempotent: false,
           additional_properties: true,
           required: %w[type id],
@@ -352,6 +356,7 @@ module RecordingStudioMcp
         description: advertised_description(built, catalog, registration),
         read_only: read_only,
         destructive: destructive_target?(registration),
+        open_world: open_world_hint(read_only, registration.open_world),
         idempotent: read_only || idempotency_advertised?(catalog, registration),
         required: required,
         properties: properties,
@@ -583,7 +588,66 @@ module RecordingStudioMcp
     end
 
     def destructive_target?(registration)
-      registration.target.operation? && registration.target.value == :destroy
+      return registration.destructive unless registration.destructive.nil?
+
+      target = registration.target
+      return operation_destructive?(target.value) if target.operation?
+      return action_destructive?(registration) if target.action?
+
+      false
+    end
+
+    def operation_destructive?(operation)
+      %i[index show create].exclude?(operation.to_sym)
+    end
+
+    def action_destructive?(registration)
+      !pure_create_name?(registration.name, registration.target.value)
+    end
+
+    def endpoint_destructive?(endpoint, explicit)
+      return explicit unless explicit.nil?
+      return false if read_http_verb?(endpoint.http_verb)
+      return true if delete_http_verb?(endpoint.http_verb)
+
+      !pure_create_name?(endpoint.name)
+    end
+
+    def delete_http_verb?(verb)
+      verb.to_s.downcase.to_sym == :delete
+    end
+
+    def pure_create_name?(*names)
+      names.any? { |name| name.to_s.match?(PURE_CREATE_NAME) }
+    end
+
+    def destructive_hint(options, read_only)
+      return options[:destructive] unless options[:destructive].nil?
+      return false if read_only
+
+      !pure_create_name?(options[:name])
+    end
+
+    def open_world_hint(read_only, explicit)
+      return explicit unless explicit.nil?
+
+      !read_only
+    end
+
+    def hint_overrides(definition, registration)
+      hints = registration_hint_overrides(registration)
+      return definition if hints.empty?
+
+      definition.merge(annotations: definition.fetch(:annotations).merge(hints))
+    end
+
+    def registration_hint_overrides(registration)
+      return {} if registration.nil?
+
+      hints = {}
+      hints[:destructiveHint] = registration.destructive unless registration.destructive.nil?
+      hints[:openWorldHint] = registration.open_world unless registration.open_world.nil?
+      hints
     end
 
     def read_skill_tool(_catalog)
@@ -669,11 +733,12 @@ module RecordingStudioMcp
         description: options.fetch(:description),
         inputSchema: schema
       }
+      read_only = options.fetch(:read_only, false)
       payload[:annotations] = {
-        readOnlyHint: options.fetch(:read_only, false),
-        destructiveHint: options.fetch(:destructive, false),
+        readOnlyHint: read_only,
+        destructiveHint: destructive_hint(options, read_only),
         idempotentHint: options.fetch(:idempotent, false),
-        openWorldHint: false
+        openWorldHint: open_world_hint(read_only, options[:open_world])
       }
       attach_meta(payload, options)
     end
@@ -720,7 +785,10 @@ module RecordingStudioMcp
                          :apply_named_idempotency_key, :idempotency_advertised?, :idempotency_description,
                          :parent_id_schema, :parent_id_description, :parent_type_names,
                          :workspace_parent_for?, :protocol_field, :read_only_target?, :endpoint_http_verb,
-                         :read_http_verb?, :destructive_target?,
+                         :read_http_verb?, :destructive_target?, :operation_destructive?,
+                         :action_destructive?, :endpoint_destructive?, :delete_http_verb?,
+                         :pure_create_name?, :destructive_hint, :open_world_hint,
+                         :registration_hint_overrides,
                          :registered_tool_options, :lookup_properties, :metric_tool_options,
                          :describe_description, :show_description, :show_id_sources
   end
