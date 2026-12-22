@@ -25,6 +25,9 @@ class MetricsTest < Minitest::Test
     assert_includes metrics, "field: :method_name"
     assert_includes metrics, "sum :rate_limited"
     assert_includes metrics, "field: :rate_limited_count"
+    assert_includes metrics, "custom :latency_by_tool"
+    latency = File.read(File.expand_path("../lib/recording_studio_mcp/metrics/latency.rb", __dir__))
+    assert_includes latency, "percentile_cont(0.95)"
     assert_includes metrics, ":mcp_subscriptions"
     assert_includes metrics, "EventSubscription"
     assert_includes metrics, "count :failing"
@@ -79,6 +82,7 @@ class MetricsTest < Minitest::Test
       assert_equal RecordingStudioMcp::UsageDailyMetric, metric.model
       assert_equal RecordingStudioMcp::Metrics::AUTHORIZE, RecordingStudioMetrics.registry.api_authorize_for(:mcp_calls)
       refute_nil RecordingStudioMetrics.registry.find("mcp_subscriptions.failing")
+      refute_nil RecordingStudioMetrics.registry.find("mcp_calls.latency_by_tool")
 
       context = Object.new
       hook = RecordingStudioMetrics.registry.api_authorize_for(:mcp_calls)

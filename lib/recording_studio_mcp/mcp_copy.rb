@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 module RecordingStudioMcp
-  # MCP titles and descriptions for this gem's operations catalog metrics.
-  # Hosts include them with `include_tools(*RecordingStudioMcp::McpCopy.tool_names)`.
-  # Hyphenated names still work. HTTP API copy stays on Metrics.register.
   module McpCopy
     TOOLS = [
       {
@@ -45,6 +42,12 @@ module RecordingStudioMcp
         description: "How many MCP requests hit the rate limit."
       },
       {
+        identifier: "mcp_calls.latency_by_tool",
+        name: "mcp_calls-latency_by_tool",
+        title: "Show MCP latency by tool",
+        description: "p95 and max tools/call duration in milliseconds for each tool from the last 24 hours."
+      },
+      {
         identifier: "mcp_subscriptions.failing",
         name: "mcp_subscriptions-failing",
         title: "Count failing MCP event subscriptions",
@@ -53,13 +56,37 @@ module RecordingStudioMcp
       }
     ].map(&:freeze).freeze
 
+    ENDPOINTS = [
+      {
+        name: "mcp_error_summary",
+        title: "Summarize MCP failures",
+        description: "Failed MCP calls grouped by tool, error code, and error class. " \
+                     "Pass hours for the window and api_key to limit public or operations traffic.",
+        output: "failure groups"
+      },
+      {
+        name: "mcp_failed_calls",
+        title: "List recent failed MCP calls",
+        description: "Recent failed MCP usage rows. Filter by tool, method_name, api_key, error_code, and since. " \
+                     "limit is capped.",
+        output: "failed calls"
+      },
+      {
+        name: "mcp_failing_subscriptions",
+        title: "List failing MCP event subscriptions",
+        description: "Event subscriptions whose last callback failed, including inactive rows after repeated misses. " \
+                     "Secrets are omitted.",
+        output: "failing subscriptions"
+      }
+    ].map(&:freeze).freeze
+
     BY_IDENTIFIER = TOOLS.to_h { |row| [row.fetch(:identifier), row] }.freeze
-    BY_NAME = TOOLS.to_h { |row| [row.fetch(:name), row] }.freeze
+    BY_NAME = (TOOLS + ENDPOINTS).to_h { |row| [row.fetch(:name), row] }.freeze
 
     module_function
 
     def tool_names
-      TOOLS.map { |row| row.fetch(:name) }.freeze
+      (TOOLS + ENDPOINTS).map { |row| row.fetch(:name) }.freeze
     end
 
     def for_identifier(identifier)

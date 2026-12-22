@@ -81,6 +81,7 @@ module RecordingStudioMcp
     end
 
     def unexpected_tool_error(error)
+      UsageFailure.capture(error)
       log_tool_error(error)
       error_result("Internal error")
     end

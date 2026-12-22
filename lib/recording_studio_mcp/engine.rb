@@ -52,6 +52,10 @@ module RecordingStudioMcp
       config.to_prepare { RecordingStudioMcp::Metrics.register! }
     end
 
+    initializer "recording_studio_mcp.operations" do
+      config.to_prepare { RecordingStudioMcp::Api::Operations.register! }
+    end
+
     rake_tasks do
       load File.expand_path("tasks/audit.rake", __dir__)
     end

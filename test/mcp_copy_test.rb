@@ -10,7 +10,11 @@ class McpCopyTest < Minitest::Test
     mcp_calls-failed_by_tool
     mcp_calls-by_method
     mcp_calls-rate_limited
+    mcp_calls-latency_by_tool
     mcp_subscriptions-failing
+    mcp_error_summary
+    mcp_failed_calls
+    mcp_failing_subscriptions
   ].freeze
 
   def test_tool_names_lists_operations_catalog_metrics
@@ -25,6 +29,13 @@ class McpCopyTest < Minitest::Test
       assert_equal name, identifier.sub(".", "-")
       assert_equal row, RecordingStudioMcp::McpCopy.for_identifier(identifier)
       assert_equal row, RecordingStudioMcp::McpCopy.for_name(name)
+    end
+  end
+
+  def test_endpoint_copy_is_on_tool_names
+    RecordingStudioMcp::McpCopy::ENDPOINTS.each do |row|
+      assert_equal row, RecordingStudioMcp::McpCopy.for_name(row.fetch(:name))
+      refute row.key?(:identifier)
     end
   end
 

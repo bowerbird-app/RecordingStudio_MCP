@@ -41,6 +41,7 @@ class McpUsageTest < ActionDispatch::IntegrationTest
     assert_equal "tools/call", log.method_name
     assert_equal "list", log.subject_name
     assert_equal @oauth_client.id, log.api_client_id
+    assert_equal "public", log.api_key
     refute log.failed
     refute_includes log.attributes.values.map(&:to_s).join, "Secret title"
 
@@ -98,6 +99,8 @@ class McpUsageTest < ActionDispatch::IntegrationTest
     assert_nil log.api_client_id
     assert log.failed
     assert_equal 401, log.status_code
+    assert_equal "public", log.api_key
+    assert_equal "unauthorized", log.error_code
   end
 
   test "a write failure still returns the mcp response" do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -413,7 +413,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_030000) do
     t.datetime "updated_at", null: false
     t.virtual "failed_count", type: :integer, as: "\nCASE\n    WHEN failed THEN 1\n    ELSE 0\nEND", stored: true
     t.virtual "rate_limited_count", type: :integer, as: "\nCASE\n    WHEN rate_limited THEN 1\n    ELSE 0\nEND", stored: true
+    t.string "error_code"
+    t.string "error_class"
+    t.string "error_message"
+    t.string "api_key"
     t.index ["api_client_id", "occurred_at"], name: "index_rs_mcp_usage_logs_on_client_and_time"
+    t.index ["error_code", "occurred_at"], name: "index_rs_mcp_usage_logs_on_error_code_and_time"
+    t.index ["failed", "api_key", "occurred_at"], name: "index_rs_mcp_usage_logs_on_failed_api_key_and_time"
+    t.index ["failed", "occurred_at"], name: "index_rs_mcp_usage_logs_on_failed_and_time"
+    t.index ["failed", "subject_name", "occurred_at"], name: "index_rs_mcp_usage_logs_on_failed_tool_and_time"
     t.index ["occurred_at"], name: "index_recording_studio_mcp_usage_logs_on_occurred_at"
   end
 
