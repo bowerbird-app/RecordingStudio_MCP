@@ -65,6 +65,7 @@ module RecordingStudioMcp
 
       dispatch(message)
     rescue StandardError => e
+      UsageFailure.capture(e)
       log_internal_error(e)
       rpc_error(message.is_a?(Hash) ? message["id"] : nil, INTERNAL_ERROR, INTERNAL_ERROR_MESSAGE)
     end

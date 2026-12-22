@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-22
+
+### Added
+- Failed MCP usage logs store `error_code`, `error_class`, a scrubbed `error_message`, and the named API `api_key`.
+- Operations MCP can include `mcp_error_summary`, `mcp_failed_calls`, and `mcp_failing_subscriptions`. Those tools stay off the public server.
+- Operations metric `mcp_calls.latency_by_tool` reports p95 and max tool duration from the last 24 hours of usage logs.
+
+### Upgrade notes
+- Bump to `0.58.0`. Previous version is `0.57.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. Include the new names from `RecordingStudioMcp::McpCopy.tool_names` on the operations MCP server. See [UPGRADING.md](UPGRADING.md).
+
 ## [0.57.3] - 2026-12-18
 
 ### Fixed
@@ -1707,7 +1717,8 @@ Staff/ops MCP clients authorize on the operations named API. Public MCP authoriz
 ### Upgrade notes
 - First release. Mount after API and Oauth. Register the MCP app as an OauthClient. Do not add a second authorization server.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.3...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.58.0...HEAD
+[0.58.0]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.3...v0.58.0
 [0.57.3]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.2...v0.57.3
 [0.57.2]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.1...v0.57.2
 [0.57.1]: https://github.com/bowerbird-app/RecordingStudio_MCP/compare/v0.57.0...v0.57.1

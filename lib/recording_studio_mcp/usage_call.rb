@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "recording_studio_mcp/usage_call_failure"
+
 module RecordingStudioMcp
   USAGE_SUBJECT_LIMIT = 255
 
@@ -9,8 +11,13 @@ module RecordingStudioMcp
     :status,
     :duration_ms,
     :rate_limited,
-    :api_client_id
+    :api_client_id,
+    :api_key,
+    :error_class,
+    :captured_message
   ) do
+    include UsageCallFailure
+
     def attributes
       payload = hash_payload
       method_name = payload["method"].to_s.presence || "unknown"
@@ -31,8 +38,9 @@ module RecordingStudioMcp
         duration_ms: duration_ms.to_i,
         rate_limited: rate_limited == true,
         failed: failed?,
-        api_client_id: api_client_id
-      }
+        api_client_id: api_client_id,
+        api_key: api_key.to_s.presence
+      }.merge(error_fields(payload))
     end
 
     def subject_name(method_name, params)

@@ -11,10 +11,12 @@ module RecordingStudioMcp
     private
 
     def record_mcp_usage
+      UsageFailure.reset
       @mcp_usage_started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       yield
     ensure
       record_finished_call(@mcp_usage_started) if request.post? && !@mcp_stream
+      UsageFailure.reset unless @mcp_stream
     end
 
     def record_finished_call(started)
@@ -26,16 +28,16 @@ module RecordingStudioMcp
 
       @mcp_stream_usage_recorded = true
       UsageRecorder.record!(stream_usage_call(payload, api_client_id, result, disconnected))
+    ensure
+      UsageFailure.reset
     end
 
     def stream_usage_call(payload, api_client_id, result, disconnected)
-      started = @mcp_usage_started || Process.clock_gettime(Process::CLOCK_MONOTONIC)
       UsageCall.new(
+        **usage_fields(@mcp_usage_started),
         request_payload: payload,
         response_body: stream_usage_body(result, disconnected: disconnected),
         status: 200,
-        duration_ms: elapsed_milliseconds(started),
-        rate_limited: rate_limited_call?,
         api_client_id: api_client_id
       )
     end
@@ -54,13 +56,27 @@ module RecordingStudioMcp
 
     def usage_call(started)
       UsageCall.new(
+        **usage_fields(started),
         request_payload: jsonrpc_payload,
         response_body: parsed_response_body,
         status: response.status,
-        duration_ms: elapsed_milliseconds(started),
-        rate_limited: rate_limited_call?,
         api_client_id: current_api_client&.id
       )
+    end
+
+    def usage_fields(started)
+      started ||= Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      {
+        duration_ms: elapsed_milliseconds(started),
+        rate_limited: rate_limited_call?,
+        api_key: usage_api_key,
+        error_class: UsageFailure.error_class,
+        captured_message: UsageFailure.error_message
+      }
+    end
+
+    def usage_api_key
+      current_api_client&.api_key.presence || request_api_key
     end
 
     def elapsed_milliseconds(started)

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "api/access"
+require_relative "metrics/copy"
+require_relative "metrics/latency"
 require "recording_studio_metrics"
 
 module RecordingStudioMcp
@@ -11,14 +13,6 @@ module RecordingStudioMcp
     EXPOSE = { api: [API] }.freeze
     TOOL_CALLS = ->(relation) { relation.where(method_name: "tools/call") }
     FAILING = ->(relation) { relation.merge(EventSubscription.failing) }
-    OVER_TIME_DESCRIPTION = "Sum of MCP request counts by day from daily usage rollups."
-    FAILED_OVER_TIME_DESCRIPTION = "Sum of failed MCP request counts by day from daily usage rollups."
-    BY_TOOL_DESCRIPTION = "Sum of tools/call counts by tool name from daily usage rollups."
-    FAILED_BY_TOOL_DESCRIPTION = "Sum of failed tools/call counts by tool name from daily usage rollups."
-    BY_METHOD_DESCRIPTION = "Sum of MCP request counts by JSON-RPC method from daily usage rollups."
-    RATE_LIMITED_DESCRIPTION = "Sum of rate-limited MCP request counts from daily usage rollups."
-    FAILING_DESCRIPTION = "Count of active, unexpired event subscriptions whose last callback failed " \
-                          "(failure_count greater than 0). They turn inactive after 5 failures in a row."
     AUTHORIZE = ->(context) { RecordingStudioMcp::Api::Access.can_view?(context) }
 
     module_function
@@ -54,6 +48,7 @@ module RecordingStudioMcp
       define_failed_by_tool(dsl)
       define_by_method(dsl)
       define_rate_limited(dsl)
+      define_latency_by_tool(dsl)
     end
 
     def define_over_time(dsl)
@@ -112,6 +107,17 @@ module RecordingStudioMcp
     def define_rate_limited(dsl)
       dsl.sum :rate_limited, title: "Rate limited calls", description: RATE_LIMITED_DESCRIPTION,
                              field: :rate_limited_count, expose: EXPOSE
+    end
+
+    def define_latency_by_tool(dsl)
+      dsl.custom :latency_by_tool,
+                 result_type: :breakdown,
+                 title: "Latency by tool",
+                 description: LATENCY_DESCRIPTION,
+                 unit: "ms",
+                 cacheable: false, expose: EXPOSE do |_relation, _context|
+        Latency.rows
+      end
     end
   end
 end

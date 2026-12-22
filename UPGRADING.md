@@ -1,5 +1,11 @@
 # Upgrading Recording Studio MCP
 
+## 0.58.0
+
+Previous version is `0.57.3`. Run `bin/rails generate recording_studio_mcp:migrations` and `bin/rails db:migrate`. That adds nullable `error_code`, `error_class`, `error_message`, and `api_key` on `recording_studio_mcp_usage_logs`.
+
+Failed MCP calls now store those fields. Messages are truncated and scrubbed. Include `mcp_error_summary`, `mcp_failed_calls`, `mcp_failing_subscriptions`, and `mcp_calls-latency_by_tool` on the operations MCP server. `McpCopy.tool_names` lists them. Public MCP is unchanged.
+
 ## 0.57.3
 
 Previous version is `0.57.2`. No MCP migration.

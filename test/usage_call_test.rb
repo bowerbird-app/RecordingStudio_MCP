@@ -33,7 +33,8 @@ class UsageCallTest < Minitest::Test
       status: 200,
       duration_ms: 12,
       rate_limited: false,
-      api_client_id: "client-1"
+      api_client_id: "client-1",
+      api_key: "public"
     )
 
     assert_equal(
@@ -44,7 +45,11 @@ class UsageCallTest < Minitest::Test
         duration_ms: 12,
         rate_limited: false,
         failed: false,
-        api_client_id: "client-1"
+        api_client_id: "client-1",
+        api_key: "public",
+        error_code: nil,
+        error_class: nil,
+        error_message: nil
       },
       payload
     )
@@ -91,9 +96,72 @@ class UsageCallTest < Minitest::Test
 
     assert tool_error.fetch(:failed)
     assert_equal "missing", tool_error.fetch(:subject_name)
+    assert_equal "tool_error", tool_error.fetch(:error_code)
     assert limited.fetch(:failed)
     assert limited.fetch(:rate_limited)
     assert_equal "", limited.fetch(:subject_name)
+    assert_equal "rate_limit_exceeded", limited.fetch(:error_code)
+  end
+
+  def test_failed_calls_store_scrubbed_error_details
+    jsonrpc = attributes(
+      request_payload: { "method" => "nope" },
+      response_body: { "error" => { "code" => -32_601, "message" => "Method not found" } },
+      status: 200,
+      duration_ms: 2,
+      rate_limited: false,
+      api_client_id: nil,
+      api_key: "operations"
+    )
+    http = attributes(
+      request_payload: { "method" => "ping" },
+      response_body: { "error" => "unauthorized" },
+      status: 401,
+      duration_ms: 1,
+      rate_limited: false,
+      api_client_id: nil,
+      api_key: "public"
+    )
+    unexpected = attributes(
+      request_payload: {
+        "method" => "tools/call",
+        "params" => { "name" => "list", "arguments" => { "title" => "Secret title" } }
+      },
+      response_body: { "result" => { "isError" => true, "content" => [{ "text" => "Internal error" }] } },
+      status: 200,
+      duration_ms: 8,
+      rate_limited: false,
+      api_client_id: "client-9",
+      api_key: "public",
+      error_class: "RuntimeError",
+      captured_message: "boom Secret title Bearer rsoauth_at_secretvalue token=abc"
+    )
+
+    assert_equal "-32601", jsonrpc.fetch(:error_code)
+    assert_equal "Method not found", jsonrpc.fetch(:error_message)
+    assert_equal "operations", jsonrpc.fetch(:api_key)
+    assert_equal "unauthorized", http.fetch(:error_code)
+    assert_equal "401", http.fetch(:status_code).to_s
+    assert_equal "tool_error", unexpected.fetch(:error_code)
+    assert_equal "RuntimeError", unexpected.fetch(:error_class)
+    refute_includes unexpected.fetch(:error_message), "Secret title"
+    refute_includes unexpected.fetch(:error_message), "rsoauth_at_secretvalue"
+    refute_includes unexpected.fetch(:error_message), "Bearer"
+    refute_includes unexpected.fetch(:error_message), "token=abc"
+  end
+
+  def test_disconnected_stream_records_the_stream_failure_code
+    payload = attributes(
+      request_payload: { "method" => "tools/call", "params" => { "name" => "demo_progress" } },
+      response_body: { "error" => { "code" => "disconnected" } },
+      status: 200,
+      duration_ms: 40,
+      rate_limited: false,
+      api_client_id: "client-2",
+      api_key: "public"
+    )
+
+    assert_equal "disconnected", payload.fetch(:error_code)
   end
 
   def test_a_failed_write_does_not_raise
@@ -189,10 +257,14 @@ class UsageCallTest < Minitest::Test
   private
 
   def attributes(**keywords)
-    RecordingStudioMcp::UsageCall.new(**keywords).attributes
+    RecordingStudioMcp::UsageCall.new(**call_keywords(keywords)).attributes
   end
 
   def record(**keywords)
-    RecordingStudioMcp::UsageRecorder.record!(RecordingStudioMcp::UsageCall.new(**keywords))
+    RecordingStudioMcp::UsageRecorder.record!(RecordingStudioMcp::UsageCall.new(**call_keywords(keywords)))
+  end
+
+  def call_keywords(keywords)
+    { api_key: nil, error_class: nil, captured_message: nil }.merge(keywords)
   end
 end
